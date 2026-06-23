@@ -562,6 +562,7 @@ function createPlayer(name, avatar, spec='analyst', email='', fullname='') {
     completedMissions: [],
     unlockedAchievements: [],
     streak: 0,
+    questLog: [],
     researchData: {
       totalSessions: 0,
       missionsCompleted: 0,
@@ -590,6 +591,7 @@ function migratePlayer(saved) {
     inventory: Array.isArray(saved.inventory) ? saved.inventory : base.inventory,
     completedMissions: Array.isArray(saved.completedMissions) ? saved.completedMissions : base.completedMissions,
     unlockedAchievements: Array.isArray(saved.unlockedAchievements) ? saved.unlockedAchievements : base.unlockedAchievements,
+    questLog: Array.isArray(saved.questLog) ? saved.questLog : base.questLog,
   };
 }
 function accuracy(p) {
@@ -712,6 +714,7 @@ function showPanel(id, navEl) {
   if(id==='panel-skills') renderSkillTree();
   if(id==='panel-inventory') renderInventory();
   if(id==='panel-shop') renderShop();
+  if(id==='panel-questlog') renderQuestLog();
   if (id === 'panel-arena') {
     const wmc = document.getElementById('world-map-container');
     if (wmc) {
@@ -1260,6 +1263,8 @@ function endMission() {
     p.credits += m.reward;
     p.exp += m.xp;
     notify('MISSION COMPLETE! 🎉',`${m.name} selesai! +${m.reward} CR, +${m.xp} XP`,'notif-yellow');
+    // Mark quest zone done if this mission belongs to a quest zone
+    if (m.zone) markQuestZoneDone(m.zone);
   }
   savePlayer();
   showScreen('hub');
@@ -2203,6 +2208,102 @@ MISSIONS_DB.push(...EXTRA_MISSIONS);
 /* ════════════════════════════════════
    NPC PANEL IN HUB
 ════════════════════════════════════ */
+/* ════════════════════════════════════
+   QUEST LOG
+════════════════════════════════════ */
+const QUEST_NPCS = [
+  { id:'mentor',    name:'MENTOR ALEX', emoji:'👨‍💻', zone:'phishing', zoneLabel:'Phishing District', color:'#00d4ff', reward:'50 XP + 100 CR', dialog:'Masuki zona PHISHING untuk berlatih deteksi email palsu.' },
+  { id:'hacker',    name:'SHADOW KAI',  emoji:'🥷',  zone:'social',   zoneLabel:'Social Eng. Hub',    color:'#00ff88', reward:'60 XP + 120 CR', dialog:'Masuki zona SOCIAL ENG untuk belajar menangkal manipulasi psikologis.' },
+  { id:'analyst',   name:'DR. REINA',   emoji:'🔬',  zone:'web',      zoneLabel:'Web Threat Sector',  color:'#ffe566', reward:'70 XP + 140 CR', dialog:'Analisis website di zona WEB THREAT. Periksa SSL & domain!' },
+  { id:'guard',     name:'GUARD ZERO',  emoji:'🛡️', zone:'malware',  zoneLabel:'Malware Quarantine', color:'#ff9933', reward:'80 XP + 160 CR', dialog:'Zona MALWARE QUARANTINE terkontaminasi. Bersiaplah sebelum masuk!' },
+  { id:'detective', name:'AGENT REX',   emoji:'🕵️', zone:'scam',     zoneLabel:'Scam Network Zone',  color:'#ff3366', reward:'90 XP + 180 CR', dialog:'Lacak scammer di zona SCAM NETWORK. Waspada penipuan kripto!' },
+  { id:'commander', name:'AVA — A.I.',  emoji:'🤖',  zone:'darknet',  zoneLabel:'Darknet Sector',     color:'#aa44ff', reward:'200 XP + 500 CR', dialog:'Raih Level 10 untuk membuka akses ke DARKNET SECTOR.', locked:true },
+];
+
+function markNpcVisited(npcId) {
+  if (!G.player) return;
+  if (!Array.isArray(G.player.questLog)) G.player.questLog = [];
+  if (!G.player.questLog.find(q => q.npcId === npcId)) {
+    G.player.questLog.push({ npcId, visitedAt: Date.now(), zoneCompleted: false });
+    savePlayer();
+  }
+}
+
+function markQuestZoneDone(zone) {
+  if (!G.player || !Array.isArray(G.player.questLog)) return;
+  const npc = QUEST_NPCS.find(n => n.zone === zone);
+  if (!npc) return;
+  const entry = G.player.questLog.find(q => q.npcId === npc.id);
+  if (entry && !entry.zoneCompleted) {
+    entry.zoneCompleted = true;
+    entry.completedAt = Date.now();
+    savePlayer();
+    if (window.showNotification) showNotification('success', 'QUEST COMPLETE', `Quest ${npc.name} selesai! +${npc.reward}`);
+  }
+}
+
+function renderQuestLog() {
+  const panel = document.getElementById('panel-questlog');
+  if (!panel) return;
+  const log = G.player?.questLog || [];
+  const visited = log.length;
+  const completed = log.filter(q => q.zoneCompleted).length;
+
+  panel.innerHTML = `
+    <div class="section-header"><div class="section-title">📜 QUEST LOG</div><div class="section-line"></div></div>
+    <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+      <div style="background:var(--surface2);border:1px solid var(--border);padding:8px 16px;font-family:var(--hud);font-size:11px;">
+        <span style="color:var(--text2);">NPC DITEMUI</span>
+        <span style="color:var(--cyan);margin-left:8px;font-size:16px;">${visited}</span><span style="color:var(--text2);">/${QUEST_NPCS.length}</span>
+      </div>
+      <div style="background:var(--surface2);border:1px solid var(--border);padding:8px 16px;font-family:var(--hud);font-size:11px;">
+        <span style="color:var(--text2);">QUEST SELESAI</span>
+        <span style="color:var(--green);margin-left:8px;font-size:16px;">${completed}</span><span style="color:var(--text2);">/${QUEST_NPCS.length}</span>
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--text2);margin-bottom:14px;">
+      📍 Temui NPC di <strong style="color:var(--cyan)">Duel Arena Map</strong> lalu selesaikan misi zona yang mereka berikan untuk menyelesaikan quest.
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      ${QUEST_NPCS.map(npc => {
+        const entry = log.find(q => q.npcId === npc.id);
+        const met     = !!entry;
+        const done    = entry?.zoneCompleted;
+        const locked  = npc.locked;
+
+        let statusBadge, statusColor;
+        if (locked)     { statusBadge = '🔒 TERKUNCI';  statusColor = '#7744aa'; }
+        else if (done)  { statusBadge = '✅ SELESAI';   statusColor = '#00cc44'; }
+        else if (met)   { statusBadge = '📍 DITEMUI';   statusColor = '#ffe566'; }
+        else            { statusBadge = '❓ BELUM DITEMUI'; statusColor = '#556688'; }
+
+        return `
+        <div style="background:var(--surface2);border:1px solid ${done ? npc.color+'55' : 'var(--border)'};padding:14px 16px;display:flex;gap:14px;align-items:flex-start;position:relative;overflow:hidden;">
+          ${done ? `<div style="position:absolute;top:0;left:0;width:100%;height:2px;background:${npc.color};"></div>` : ''}
+          <div style="font-size:28px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid ${npc.color}40;background:${npc.color}11;flex-shrink:0;">${npc.emoji}</div>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+              <span style="font-family:var(--hud);font-size:12px;color:${npc.color};letter-spacing:1px;">${npc.name}</span>
+              <span style="font-family:var(--hud);font-size:9px;color:${statusColor};border:1px solid ${statusColor}44;padding:1px 6px;">${statusBadge}</span>
+            </div>
+            <div style="font-size:10px;color:var(--text2);margin-bottom:6px;">📍 Zona: <span style="color:${npc.color};">${npc.zoneLabel}</span></div>
+            <div style="font-size:10px;color:var(--text3);font-style:italic;margin-bottom:6px;">"${npc.dialog}"</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:10px;color:var(--text2);">Reward:</span>
+              <span style="font-size:10px;color:var(--yellow);font-family:var(--hud);">${npc.reward}</span>
+              ${met && !done && !locked ? `<span style="font-size:9px;color:var(--text3);">— Selesaikan misi di zona ini untuk klaim reward!</span>` : ''}
+              ${done ? `<span style="font-size:9px;color:var(--green);">— Reward telah diklaim pada ${new Date(entry.completedAt).toLocaleDateString('id-ID')}</span>` : ''}
+            </div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div style="margin-top:16px;font-size:10px;color:var(--text3);">
+      💡 Tip: Buka panel <strong>DUEL ARENA</strong>, jelajahi peta, dan dekati NPC untuk mendapat dialog dan mengaktifkan quest mereka.
+    </div>
+  `;
+}
+
 function renderNpcPanel() {
   const panel = document.getElementById('panel-npcs');
   if(!panel) return;
@@ -2235,12 +2336,17 @@ function bindGlobals() {
     exitGameplay, switchGpTab, sendToAva, submitVerdict, nextCase,
     closeAva, sendAvaHub, learnSkill, buyItem, toggleClue,
     openNpc, nextNpcDialog, closeNpc, renderNpcPanel,
+    renderQuestLog,
   };
   Object.assign(window, api);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   bindGlobals();
+  // NPC visit tracking from worldMap
+  window.addEventListener('cyberguard:npc-visited', e => {
+    markNpcVisited(e.detail.npcId);
+  });
   localStorage.removeItem('cyberguard-session');
   addAvaHubMsg('Halo! Saya AVA, asisten virtual CyberGuard. Tanyakan apapun tentang ancaman siber kepada saya!');
   refreshServerConnection();

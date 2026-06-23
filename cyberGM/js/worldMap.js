@@ -1614,6 +1614,10 @@ class WorldMap {
       const dist = Math.abs(p.tx - npc.tx) + Math.abs(p.ty - npc.ty);
       if (dist <= 2) { found = npc; break; }
     }
+    // Fire event when player enters NPC range for the first time this session
+    if (found && found !== this._activeNpcDialog) {
+      window.dispatchEvent(new CustomEvent('cyberguard:npc-visited', { detail: { npcId: found.id } }));
+    }
     this._activeNpcDialog = found || null;
   }
 

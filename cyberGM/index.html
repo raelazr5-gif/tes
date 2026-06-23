@@ -134,6 +134,7 @@
       <div class="nav-item" onclick="showPanel('panel-achievements',this)"><span class="nav-icon">🏆</span>ACHIEVEMENTS</div>
       <div class="nav-item" onclick="showPanel('panel-leaderboard',this)"><span class="nav-icon">🥇</span>LEADERBOARD</div>
       <div class="nav-item" onclick="showPanel('panel-npcs',this);renderNpcPanel()"><span class="nav-icon">🧑‍🤝‍🧑</span>NPC CONTACTS</div>
+      <div class="nav-item" onclick="showPanel('panel-questlog',this)"><span class="nav-icon">📜</span>QUEST LOG</div>
     </nav>
     <div class="credits-bar">💰 <span id="sb-credits">500</span> CR</div>
   </div>
@@ -315,6 +316,11 @@
       <!-- NPC PANEL -->
       <div class="panel" id="panel-npcs">
         <!-- Rendered by renderNpcPanel() -->
+      </div>
+
+      <!-- QUEST LOG PANEL -->
+      <div class="panel" id="panel-questlog">
+        <!-- Rendered by renderQuestLog() -->
       </div>
 
       <!-- LEADERBOARD PANEL -->
