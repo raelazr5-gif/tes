@@ -1196,6 +1196,59 @@ function drawMinimap(ctx, cw, ch, camX, camY, cssW, cssH, map, player, enemies) 
     );
   });
 
+  // NPC quest-status dots
+  const _qs = window._questStatus || {};
+  NPCS_DEF.forEach(npc => {
+    const status = _qs[npc.id] || 'none';
+    const dx = mx + npc.tx * scaleX;
+    const dy = my + npc.ty * scaleY;
+    // Outer ring
+    if (status !== 'none') {
+      ctx.beginPath();
+      ctx.arc(dx, dy, 4, 0, Math.PI * 2);
+      ctx.fillStyle = status === 'done' ? 'rgba(0,255,102,0.2)' : 'rgba(255,229,102,0.2)';
+      ctx.fill();
+    }
+    // Core dot
+    ctx.beginPath();
+    ctx.arc(dx, dy, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = status === 'done' ? '#00ff66' : status === 'visited' ? '#ffe566' : '#3a5577';
+    ctx.fill();
+    // Inner highlight
+    if (status !== 'none') {
+      ctx.beginPath();
+      ctx.arc(dx - 0.5, dy - 0.5, 1, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff88';
+      ctx.fill();
+    }
+  });
+
+  // Minimap legend (below minimap)
+  const legY = my + MM_H + 4;
+  ctx.fillStyle = 'rgba(4,10,24,0.85)';
+  ctx.fillRect(mx - 2, legY, MM_W + 4, 22);
+  ctx.strokeStyle = '#00446a';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(mx - 2, legY, MM_W + 4, 22);
+  const legendItems = [
+    { color: '#3a5577', label: 'BELUM' },
+    { color: '#ffe566', label: 'AKTIF' },
+    { color: '#00ff66', label: 'SELESAI' },
+  ];
+  ctx.font = '7px "Share Tech Mono", monospace';
+  ctx.textBaseline = 'middle';
+  legendItems.forEach((item, i) => {
+    const lx = mx + 2 + i * 32;
+    const ly = legY + 11;
+    ctx.beginPath();
+    ctx.arc(lx + 3, ly, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = item.color;
+    ctx.fill();
+    ctx.fillStyle = '#8899aa';
+    ctx.textAlign = 'left';
+    ctx.fillText(item.label, lx + 8, ly);
+  });
+
   // Camera viewport rect
   const visX = cssW / (TS * RS), visY = cssH / (TS * RS);
   ctx.strokeStyle = 'rgba(255,255,255,0.25)';
@@ -1349,7 +1402,47 @@ function drawNpcSprite(ctx, px, py, npc, time, nearPlayer) {
   ctx.fillText(npc.name, x + 16*s, y + bob);
   ctx.restore();
 
-  // Quest indicator (!) when near player
+  // Persistent quest status badge (top-right corner of head)
+  const _qs2 = window._questStatus || {};
+  const _qStatus = _qs2[npc.id];
+  if (_qStatus === 'done') {
+    // Green ✓ badge
+    const ba = 0.75 + 0.25 * Math.sin(time / 18);
+    ctx.save();
+    ctx.fillStyle = `rgba(0,255,80,${ba})`;
+    ctx.fillRect(x + 24*s, y + 1*s + bob, 8*s, 8*s);
+    ctx.fillStyle = `rgba(0,30,10,0.9)`;
+    ctx.font = `bold ${5*s}px "Share Tech Mono", monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('✓', x + 28*s, y + 5*s + bob);
+    ctx.restore();
+  } else if (_qStatus === 'visited') {
+    // Yellow ★ badge — quest active
+    const ba = 0.75 + 0.25 * Math.sin(time / 14);
+    ctx.save();
+    ctx.fillStyle = `rgba(255,220,60,${ba})`;
+    ctx.fillRect(x + 24*s, y + 1*s + bob, 8*s, 8*s);
+    ctx.fillStyle = `rgba(40,20,0,0.9)`;
+    ctx.font = `bold ${5*s}px "Share Tech Mono", monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('★', x + 28*s, y + 5*s + bob);
+    ctx.restore();
+  } else {
+    // Grey ? badge — unvisited
+    ctx.save();
+    ctx.fillStyle = 'rgba(80,100,130,0.6)';
+    ctx.fillRect(x + 24*s, y + 1*s + bob, 8*s, 8*s);
+    ctx.fillStyle = 'rgba(150,180,210,0.7)';
+    ctx.font = `bold ${5*s}px "Share Tech Mono", monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('?', x + 28*s, y + 5*s + bob);
+    ctx.restore();
+  }
+
+  // Quest interaction indicator (!) when near player
   if (nearPlayer) {
     const qA = 0.8 + 0.2 * Math.sin(time / 8);
     ctx.save();

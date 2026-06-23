@@ -877,6 +877,7 @@ function updateSidebar() {
   document.getElementById('shop-credits').textContent = p.credits;
   document.getElementById('sp-display').textContent = p.skillPoints;
   updateQuestBadge();
+  updateQuestStatusGlobal();
 }
 function updateClock() {
   const now = new Date();
@@ -2225,6 +2226,16 @@ const QUEST_NPCS = [
   { id:'commander', name:'AVA — A.I.',  emoji:'🤖',  zone:'darknet',  zoneLabel:'Darknet Sector',     color:'#aa44ff', xp:200, cr:500, reward:'200 XP + 500 CR', dialog:'Raih Level 10 untuk membuka akses ke DARKNET SECTOR.', locked:true },
 ];
 
+function updateQuestStatusGlobal() {
+  const log = G.player?.questLog || [];
+  const status = {};
+  QUEST_NPCS.forEach(n => { status[n.id] = 'none'; });
+  log.forEach(q => {
+    status[q.npcId] = q.zoneCompleted ? 'done' : 'visited';
+  });
+  window._questStatus = status;
+}
+
 function updateQuestBadge() {
   const badge = document.getElementById('quest-badge');
   if (!badge) return;
@@ -2250,6 +2261,7 @@ function markNpcVisited(npcId) {
       notify('QUEST BARU! 📜', `${npc.emoji} ${npc.name}: "${npc.dialog}"`, 'notif-cyan');
     }
     updateQuestBadge();
+    updateQuestStatusGlobal();
   }
 }
 
@@ -2307,6 +2319,7 @@ function markQuestZoneDone(zone) {
     savePlayer();
     updateSidebar();
     updateQuestBadge();
+    updateQuestStatusGlobal();
     notify('QUEST SELESAI! ✅', `${npc.emoji} ${npc.name} — Reward diklaim: +${npc.xp} XP & +${npc.cr} CR!`, 'notif-green');
     // Check if all quests are now done
     checkAllQuestsComplete();
@@ -2444,7 +2457,7 @@ function bindGlobals() {
     exitGameplay, switchGpTab, sendToAva, submitVerdict, nextCase,
     closeAva, sendAvaHub, learnSkill, buyItem, toggleClue,
     openNpc, nextNpcDialog, closeNpc, renderNpcPanel,
-    renderQuestLog, updateQuestBadge,
+    renderQuestLog, updateQuestBadge, updateQuestStatusGlobal,
   };
   Object.assign(window, api);
 }
