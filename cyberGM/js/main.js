@@ -515,6 +515,199 @@ const SHOP_ITEMS = [
 /* ════════════════════════════════════
    ACHIEVEMENTS DATA
 ════════════════════════════════════ */
+/* ════════════════════════════════════
+   CASE FILES — WANTED POSTER SYSTEM
+════════════════════════════════════ */
+const CRIMINALS = [
+  {
+    id: 'phishing', zone: 'phishing', emoji: '🎣', color: '#00d4ff',
+    name: 'GHOST_SENDER', alias: '"The Phantom"',
+    bio: 'Spesialis domain spoofing. Beroperasi dari server anonim di luar negeri.',
+    clues: [
+      { id:'ph1', icon:'📧', label:'EMAIL DOMAIN', value:'Spoofed domain bankbri-promo.info — domain asli dikloning untuk tipu korban.' },
+      { id:'ph2', icon:'🌍', label:'IP ORIGIN',    value:'Traced to VPN exit node: Frankfurt, DE — identitas tersembunyi di balik 3 hop.' },
+      { id:'ph3', icon:'📄', label:'MODUS',        value:'Fake invoice + prize notification. Template dipakai ulang 200+ kampanye.' },
+      { id:'ph4', icon:'👥', label:'VICTIM COUNT', value:'847 akun terkompromis — total kerugian estimasi Rp 2.1 miliar.' },
+    ],
+  },
+  {
+    id: 'social', zone: 'social', emoji: '🎭', color: '#00ff88',
+    name: 'MIND_BENDER', alias: '"The Puppeteer"',
+    bio: 'Psikolog sesat. Menggunakan teknik NLP untuk memanipulasi target high-value.',
+    clues: [
+      { id:'so1', icon:'🧠', label:'TAKTIK PSIKOLOGI', value:'Pretexting + authority impersonation — berpura-pura sebagai pejabat BSSN.' },
+      { id:'so2', icon:'📱', label:'PLATFORM',         value:'WhatsApp & LinkedIn. Akun clone mirip 98% dengan profil asli target.' },
+      { id:'so3', icon:'🔊', label:'VOICE SAMPLE',     value:'Deepfake audio terdeteksi — frekuensi 18kHz artifact positif synthetic.' },
+      { id:'so4', icon:'💼', label:'TARGET PROFILE',   value:'Eksekutif perusahaan BUMN. Rata-rata korban kehilangan akses sistem 3 hari.' },
+    ],
+  },
+  {
+    id: 'web', zone: 'web', emoji: '🕸️', color: '#ffe566',
+    name: 'SILK_SPIDER', alias: '"The Weaver"',
+    bio: 'Black-hat developer. Spesialis injeksi XSS dan pembuatan situs kloning sempurna.',
+    clues: [
+      { id:'wb1', icon:'🌐', label:'DOMAIN PATTERN', value:'Typosquatting: g00gle.id, pay-pal-indonesia.com — 34 domain aktif.' },
+      { id:'wb2', icon:'🔐', label:'SSL TACTIC',     value:'Sertifikat Let\'s Encrypt gratis untuk beri kesan aman — bukan indikator legitimasi.' },
+      { id:'wb3', icon:'💉', label:'INJECT TYPE',    value:'Stored XSS via komentar produk e-commerce — payload bertahan 72 jam.' },
+      { id:'wb4', icon:'🖥️', label:'SERVER INFRA',  value:'Hosting pada bullet-proof provider Moldova — DMCA-proof, susah di-takedown.' },
+    ],
+  },
+  {
+    id: 'malware', zone: 'malware', emoji: '🦠', color: '#ff9933',
+    name: 'VIRUS_X', alias: '"Patient Zero"',
+    bio: 'Pengembang ransomware-as-a-service. Menjual kit malware ke 50+ affiliasi global.',
+    clues: [
+      { id:'mw1', icon:'🔑', label:'ENKRIPSI',      value:'RSA-4096 + AES-256 hybrid. Decryptor dijual 0.15 BTC per korban.' },
+      { id:'mw2', icon:'📦', label:'DELIVERY',      value:'Macro Word document via email HR palsu. Attachment: "Surat Keputusan.docm".' },
+      { id:'mw3', icon:'🌑', label:'C2 SERVER',     value:'Command & Control via Tor hidden service — rotasi server setiap 6 jam.' },
+      { id:'mw4', icon:'💰', label:'RANSOM TRACK',  value:'Dompet BTC menerima 12.4 BTC (~Rp 8.6M). Terhubung ke mixer Tornado Cash.' },
+    ],
+  },
+  {
+    id: 'scam', zone: 'scam', emoji: '💸', color: '#ff3366',
+    name: 'COIN_GHOST', alias: '"The Alchemist"',
+    bio: 'Mastermind skema ponzi kripto. Menghilang bersama dana investor dalam hitungan jam.',
+    clues: [
+      { id:'sc1', icon:'📊', label:'SKEMA',         value:'Rug pull + pump & dump hybrid. Token CyberCoin dibuat, dipompa, lalu ditinggalkan.' },
+      { id:'sc2', icon:'🤖', label:'BOT ARMY',      value:'2.400 akun bot Twitter/Telegram untuk ciptakan FOMO palsu — follower fake.' },
+      { id:'sc3', icon:'🏦', label:'ALUR DANA',     value:'IDR → USDT → Monero → cash via OTC broker gelap di Singapura & Dubai.' },
+      { id:'sc4', icon:'📍', label:'LAST LOCATION', value:'IP terakhir: VPN server Belize. Wajah dikenali CCTV bandara Changi T3.' },
+    ],
+  },
+];
+
+const CASE_COMPLETE_REWARD = { xp: 150, cr: 300 };
+
+function dropClueCard(zone) {
+  const p = G.player;
+  if (!p) return;
+  if (!p.caseFiles) p.caseFiles = {};
+  if (!p.newClues) p.newClues = [];
+
+  const criminal = CRIMINALS.find(c => c.zone === zone);
+  if (!criminal) return;
+
+  const collected = p.caseFiles[criminal.id] || [];
+  const remaining = criminal.clues.filter(cl => !collected.includes(cl.id));
+  if (remaining.length === 0) return; // All clues found
+
+  // Pick a random uncollected clue
+  const clue = remaining[Math.floor(Math.random() * remaining.length)];
+  collected.push(clue.id);
+  p.caseFiles[criminal.id] = collected;
+  p.newClues.push(clue.id);
+  savePlayer();
+
+  // Notification
+  setTimeout(() => {
+    notify(`🔍 CLUE DITEMUKAN!`, `${criminal.emoji} ${clue.icon} ${clue.label}: "${clue.value.slice(0,60)}..."`, 'notif-cyan');
+  }, 600);
+
+  updateCaseFilesBadge();
+
+  // Case complete check
+  if (collected.length === criminal.clues.length) {
+    p.exp += CASE_COMPLETE_REWARD.xp;
+    p.credits += CASE_COMPLETE_REWARD.cr;
+    savePlayer();
+    updateSidebar();
+    setTimeout(() => notify(`📁 KASUS DITUTUP! ${criminal.emoji}`, `${criminal.name} "${criminal.alias}" — profil lengkap! +${CASE_COMPLETE_REWARD.xp} XP +${CASE_COMPLETE_REWARD.cr} CR`, 'notif-green'), 1800);
+  }
+}
+
+function updateCaseFilesBadge() {
+  const badge = document.getElementById('casefile-badge');
+  if (!badge) return;
+  const n = (G.player?.newClues || []).length;
+  if (n > 0) { badge.textContent = n; badge.style.display = 'inline-flex'; }
+  else { badge.style.display = 'none'; }
+}
+
+function renderCaseFiles() {
+  const panel = document.getElementById('panel-casefiles');
+  if (!panel) return;
+  const p = G.player;
+  // Clear new clue notifications when panel is opened
+  if (p?.newClues?.length) { p.newClues = []; savePlayer(); updateCaseFilesBadge(); }
+
+  const caseFiles = p?.caseFiles || {};
+  const totalClues = CRIMINALS.reduce((s, c) => s + c.clues.length, 0);
+  const foundClues = Object.values(caseFiles).reduce((s, arr) => s + arr.length, 0);
+  const closedCases = CRIMINALS.filter(c => (caseFiles[c.id]||[]).length === c.clues.length).length;
+
+  panel.innerHTML = `
+    <div class="section-header"><div class="section-title">📁 CASE FILES</div><div class="section-line"></div></div>
+    <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">
+      Setiap jawaban benar dalam misi mengungkap potongan profil pelaku. Kumpulkan semua clue untuk menutup kasus!
+    </div>
+    <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+      <div style="background:var(--surface2);border:1px solid var(--border);padding:7px 14px;font-family:var(--hud);font-size:11px;">
+        <span style="color:var(--text2);">CLUE TERKUMPUL</span>
+        <span style="color:var(--cyan);margin-left:8px;font-size:15px;">${foundClues}</span><span style="color:var(--text2);">/${totalClues}</span>
+      </div>
+      <div style="background:var(--surface2);border:1px solid var(--border);padding:7px 14px;font-family:var(--hud);font-size:11px;">
+        <span style="color:var(--text2);">KASUS DITUTUP</span>
+        <span style="color:var(--green);margin-left:8px;font-size:15px;">${closedCases}</span><span style="color:var(--text2);">/${CRIMINALS.length}</span>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      ${CRIMINALS.map(criminal => {
+        const collected = caseFiles[criminal.id] || [];
+        const isClosed  = collected.length === criminal.clues.length;
+        const pct = Math.round(collected.length / criminal.clues.length * 100);
+
+        return `
+        <div style="background:var(--surface2);border:1px solid ${isClosed ? criminal.color+'55' : 'var(--border)'};position:relative;overflow:hidden;">
+          ${isClosed ? `<div style="position:absolute;top:0;left:0;width:100%;height:3px;background:${criminal.color};"></div>` : ''}
+
+          <!-- Header -->
+          <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid ${isClosed ? criminal.color+'33' : '#ffffff0a'};">
+            <div style="font-size:30px;width:46px;height:46px;display:flex;align-items:center;justify-content:center;border:1px solid ${criminal.color}44;background:${criminal.color}11;flex-shrink:0;filter:${collected.length===0?'grayscale(0.8)':'none'};">${criminal.emoji}</div>
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="font-family:var(--hud);font-size:13px;color:${collected.length>0?criminal.color:'#667799'};letter-spacing:1px;">${criminal.name}</span>
+                <span style="font-size:10px;color:${isClosed?criminal.color:'#556688'};font-style:italic;">${criminal.alias}</span>
+                ${isClosed ? `<span style="font-family:var(--hud);font-size:9px;color:${criminal.color};border:1px solid ${criminal.color}55;padding:1px 7px;background:${criminal.color}11;">📁 KASUS DITUTUP</span>` : ''}
+              </div>
+              <div style="font-size:10px;color:var(--text3);margin-top:2px;">${collected.length===0 ? '??? — Belum ada informasi terkumpul. Selesaikan misi di zona ini.' : criminal.bio}</div>
+              <!-- Progress bar -->
+              <div style="margin-top:7px;display:flex;align-items:center;gap:8px;">
+                <div style="flex:1;height:4px;background:#111;">
+                  <div style="height:100%;width:${pct}%;background:${criminal.color};transition:width 0.5s;"></div>
+                </div>
+                <span style="font-family:var(--hud);font-size:9px;color:${criminal.color};">${collected.length}/${criminal.clues.length}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Clue Cards -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1px;background:${criminal.color}11;">
+            ${criminal.clues.map(clue => {
+              const found = collected.includes(clue.id);
+              return `
+              <div style="background:var(--surface2);padding:10px 12px;">
+                <div style="font-family:var(--hud);font-size:9px;color:${found ? criminal.color : '#334455'};letter-spacing:1px;margin-bottom:4px;">${clue.icon} ${clue.label}</div>
+                ${found
+                  ? `<div style="font-size:10px;color:var(--text);line-height:1.4;">${clue.value}</div>`
+                  : `<div style="font-size:10px;color:#334455;letter-spacing:2px;line-height:1.6;user-select:none;">████████████<br>████████ ██████<br>████████████</div>`
+                }
+              </div>`;
+            }).join('')}
+          </div>
+
+          ${isClosed ? `
+          <div style="padding:8px 14px;background:${criminal.color}0a;border-top:1px solid ${criminal.color}22;font-family:var(--hud);font-size:9px;color:${criminal.color};">
+            ✅ PROFIL LENGKAP — Reward diklaim: +${CASE_COMPLETE_REWARD.xp} XP +${CASE_COMPLETE_REWARD.cr} CR
+          </div>` : `
+          <div style="padding:8px 14px;font-size:10px;color:var(--text3);">
+            💡 Jawab kasus dengan benar di zona <strong style="color:${criminal.color}">${criminal.zone.toUpperCase()}</strong> untuk mengungkap lebih banyak clue
+          </div>`}
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
 const ACHIEVEMENTS = [
   {id:'ach1',icon:'🎯',name:'First Blood',desc:'Selesaikan misi pertamamu',condition:p=>p.researchData.missionsCompleted>=1},
   {id:'ach2',icon:'🔥',name:'On Fire',desc:'3 jawaban benar berturut-turut',condition:p=>p.streak>=3},
@@ -566,6 +759,8 @@ function createPlayer(name, avatar, spec='analyst', email='', fullname='') {
     streak: 0,
     questLog: [],
     questMasterRewarded: false,
+    caseFiles: {},
+    newClues: [],
     researchData: {
       totalSessions: 0,
       missionsCompleted: 0,
@@ -596,6 +791,8 @@ function migratePlayer(saved) {
     unlockedAchievements: Array.isArray(saved.unlockedAchievements) ? saved.unlockedAchievements : base.unlockedAchievements,
     questLog: Array.isArray(saved.questLog) ? saved.questLog : base.questLog,
     questMasterRewarded: saved.questMasterRewarded || false,
+    caseFiles: (saved.caseFiles && typeof saved.caseFiles === 'object') ? saved.caseFiles : {},
+    newClues: Array.isArray(saved.newClues) ? saved.newClues : [],
   };
 }
 function accuracy(p) {
