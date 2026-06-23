@@ -872,6 +872,7 @@ function updateSidebar() {
   document.getElementById('qs-streak').textContent = p.streak;
   document.getElementById('shop-credits').textContent = p.credits;
   document.getElementById('sp-display').textContent = p.skillPoints;
+  updateQuestBadge();
 }
 function updateClock() {
   const now = new Date();
@@ -2212,13 +2213,27 @@ MISSIONS_DB.push(...EXTRA_MISSIONS);
    QUEST LOG
 ════════════════════════════════════ */
 const QUEST_NPCS = [
-  { id:'mentor',    name:'MENTOR ALEX', emoji:'👨‍💻', zone:'phishing', zoneLabel:'Phishing District', color:'#00d4ff', reward:'50 XP + 100 CR', dialog:'Masuki zona PHISHING untuk berlatih deteksi email palsu.' },
-  { id:'hacker',    name:'SHADOW KAI',  emoji:'🥷',  zone:'social',   zoneLabel:'Social Eng. Hub',    color:'#00ff88', reward:'60 XP + 120 CR', dialog:'Masuki zona SOCIAL ENG untuk belajar menangkal manipulasi psikologis.' },
-  { id:'analyst',   name:'DR. REINA',   emoji:'🔬',  zone:'web',      zoneLabel:'Web Threat Sector',  color:'#ffe566', reward:'70 XP + 140 CR', dialog:'Analisis website di zona WEB THREAT. Periksa SSL & domain!' },
-  { id:'guard',     name:'GUARD ZERO',  emoji:'🛡️', zone:'malware',  zoneLabel:'Malware Quarantine', color:'#ff9933', reward:'80 XP + 160 CR', dialog:'Zona MALWARE QUARANTINE terkontaminasi. Bersiaplah sebelum masuk!' },
-  { id:'detective', name:'AGENT REX',   emoji:'🕵️', zone:'scam',     zoneLabel:'Scam Network Zone',  color:'#ff3366', reward:'90 XP + 180 CR', dialog:'Lacak scammer di zona SCAM NETWORK. Waspada penipuan kripto!' },
-  { id:'commander', name:'AVA — A.I.',  emoji:'🤖',  zone:'darknet',  zoneLabel:'Darknet Sector',     color:'#aa44ff', reward:'200 XP + 500 CR', dialog:'Raih Level 10 untuk membuka akses ke DARKNET SECTOR.', locked:true },
+  { id:'mentor',    name:'MENTOR ALEX', emoji:'👨‍💻', zone:'phishing', zoneLabel:'Phishing District', color:'#00d4ff', xp:50,  cr:100, reward:'50 XP + 100 CR', dialog:'Masuki zona PHISHING untuk berlatih deteksi email palsu.' },
+  { id:'hacker',    name:'SHADOW KAI',  emoji:'🥷',  zone:'social',   zoneLabel:'Social Eng. Hub',    color:'#00ff88', xp:60,  cr:120, reward:'60 XP + 120 CR', dialog:'Masuki zona SOCIAL ENG untuk belajar menangkal manipulasi psikologis.' },
+  { id:'analyst',   name:'DR. REINA',   emoji:'🔬',  zone:'web',      zoneLabel:'Web Threat Sector',  color:'#ffe566', xp:70,  cr:140, reward:'70 XP + 140 CR', dialog:'Analisis website di zona WEB THREAT. Periksa SSL & domain!' },
+  { id:'guard',     name:'GUARD ZERO',  emoji:'🛡️', zone:'malware',  zoneLabel:'Malware Quarantine', color:'#ff9933', xp:80,  cr:160, reward:'80 XP + 160 CR', dialog:'Zona MALWARE QUARANTINE terkontaminasi. Bersiaplah sebelum masuk!' },
+  { id:'detective', name:'AGENT REX',   emoji:'🕵️', zone:'scam',     zoneLabel:'Scam Network Zone',  color:'#ff3366', xp:90,  cr:180, reward:'90 XP + 180 CR', dialog:'Lacak scammer di zona SCAM NETWORK. Waspada penipuan kripto!' },
+  { id:'commander', name:'AVA — A.I.',  emoji:'🤖',  zone:'darknet',  zoneLabel:'Darknet Sector',     color:'#aa44ff', xp:200, cr:500, reward:'200 XP + 500 CR', dialog:'Raih Level 10 untuk membuka akses ke DARKNET SECTOR.', locked:true },
 ];
+
+function updateQuestBadge() {
+  const badge = document.getElementById('quest-badge');
+  if (!badge) return;
+  const log = G.player?.questLog || [];
+  // Count visited but not yet completed (active quests)
+  const active = log.filter(q => !q.zoneCompleted).length;
+  if (active > 0) {
+    badge.textContent = active;
+    badge.style.display = 'inline-flex';
+  } else {
+    badge.style.display = 'none';
+  }
+}
 
 function markNpcVisited(npcId) {
   if (!G.player) return;
@@ -2226,19 +2241,39 @@ function markNpcVisited(npcId) {
   if (!G.player.questLog.find(q => q.npcId === npcId)) {
     G.player.questLog.push({ npcId, visitedAt: Date.now(), zoneCompleted: false });
     savePlayer();
+    const npc = QUEST_NPCS.find(n => n.id === npcId);
+    if (npc && !npc.locked) {
+      notify('QUEST BARU! 📜', `${npc.emoji} ${npc.name}: "${npc.dialog}"`, 'notif-cyan');
+    }
+    updateQuestBadge();
   }
 }
 
 function markQuestZoneDone(zone) {
   if (!G.player || !Array.isArray(G.player.questLog)) return;
   const npc = QUEST_NPCS.find(n => n.zone === zone);
-  if (!npc) return;
+  if (!npc || npc.locked) return;
   const entry = G.player.questLog.find(q => q.npcId === npc.id);
   if (entry && !entry.zoneCompleted) {
     entry.zoneCompleted = true;
     entry.completedAt = Date.now();
+    // Grant rewards
+    const p = G.player;
+    p.exp     += npc.xp;
+    p.credits += npc.cr;
+    // Level-up check
+    while (p.exp >= p.expNeeded) {
+      p.exp -= p.expNeeded;
+      p.level++;
+      p.expNeeded = Math.round(p.expNeeded * 1.4);
+      p.skillPoints++;
+      p.hp = p.maxHp; p.stamina = p.maxStamina;
+      notify('LEVEL UP! 🎉', 'Kamu naik ke Level ' + p.level + '! +1 Skill Point', 'notif-yellow');
+    }
     savePlayer();
-    if (window.showNotification) showNotification('success', 'QUEST COMPLETE', `Quest ${npc.name} selesai! +${npc.reward}`);
+    updateSidebar();
+    updateQuestBadge();
+    notify('QUEST SELESAI! ✅', `${npc.emoji} ${npc.name} — Reward diklaim: +${npc.xp} XP & +${npc.cr} CR!`, 'notif-green');
   }
 }
 
@@ -2336,7 +2371,7 @@ function bindGlobals() {
     exitGameplay, switchGpTab, sendToAva, submitVerdict, nextCase,
     closeAva, sendAvaHub, learnSkill, buyItem, toggleClue,
     openNpc, nextNpcDialog, closeNpc, renderNpcPanel,
-    renderQuestLog,
+    renderQuestLog, updateQuestBadge,
   };
   Object.assign(window, api);
 }
