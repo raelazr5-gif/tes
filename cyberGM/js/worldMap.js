@@ -24,6 +24,10 @@ const T = {
   DARK_WALL:17,  // darknet fortress wall
   GLITCH:   18,  // glitch/corrupted tile
   ANTENNA:  19,  // broadcast antenna
+  LAMP_R:   20,  // red corner lamp / warning light
+  HOLOGRAM: 21,  // holographic display pillar
+  CRATE:    22,  // cyber storage crate
+  BARRIER:  23,  // low security barrier
 };
 
 /* ── Map dimensions ────────────────────────────────────────── */
@@ -109,13 +113,13 @@ function setTile(map, x, y, tile) {
 function generateMap() {
   const rng = seededRng(0xCB3E7 ^ 0x1337);
 
-  // 1. Base: dark floor everywhere
+  // 1. Base: floor everywhere
   const map = Array.from({ length: MH }, () => Array(MW).fill(T.FLOOR));
 
-  // 2. Scatter darker floor variants
+  // 2. Scatter darker floor variants (lighter than before)
   for (let y = 0; y < MH; y++)
     for (let x = 0; x < MW; x++)
-      if (rng() < 0.22) map[y][x] = T.FLOOR_D;
+      if (rng() < 0.15) map[y][x] = T.FLOOR_D;
 
   // 3. Void border (outer 3 tiles)
   fillBlock(map, 0,    0,    MW,  3,  T.VOID);
@@ -123,56 +127,44 @@ function generateMap() {
   fillBlock(map, 0,    0,    3,   MH, T.VOID);
   fillBlock(map, MW-3, 0,    3,   MH, T.VOID);
 
-  // 4. Firewall separators between zones
-  fillBlock(map, 21, 3, 1, 20, T.FIREWALL_V);
-  fillBlock(map, 42, 3, 1, 20, T.FIREWALL_V);
-  fillBlock(map, 21, 26, 1, 20, T.FIREWALL_V);
-  fillBlock(map, 42, 26, 1, 20, T.FIREWALL_V);
-  fillBlock(map, 3, 22, 19, 1, T.FIREWALL_H);
-  fillBlock(map, 43, 22, 18, 1, T.FIREWALL_H);
-  fillBlock(map, 3, 28, 19, 1, T.FIREWALL_H);
-  fillBlock(map, 43, 28, 18, 1, T.FIREWALL_H);
+  // 4. Firewall separators between zones (single-tile, cleaner)
+  fillBlock(map, 22, 3,  1, 20, T.FIREWALL_V);
+  fillBlock(map, 41, 3,  1, 20, T.FIREWALL_V);
+  fillBlock(map, 22, 26, 1, 20, T.FIREWALL_V);
+  fillBlock(map, 41, 26, 1, 20, T.FIREWALL_V);
+  fillBlock(map, 3,  22, 19, 1, T.FIREWALL_H);
+  fillBlock(map, 42, 22, 18, 1, T.FIREWALL_H);
+  fillBlock(map, 3,  28, 19, 1, T.FIREWALL_H);
+  fillBlock(map, 42, 28, 18, 1, T.FIREWALL_H);
 
-  // 5. Main energy roads (bright neon — the cross through centre)
-  //    E-W road  y=25-26
+  // 5. Main energy roads
   fillBlock(map, 0, 25, MW, 2, T.ENERGY_H);
-  //    N-S road  x=30-31
   fillBlock(map, 30, 0, 2, MH, T.ENERGY_V);
-  // Intersections where they cross the firewalls
-  setTile(map, 30, 22, T.ENERGY_V);
-  setTile(map, 31, 22, T.ENERGY_V);
-  setTile(map, 30, 28, T.ENERGY_V);
-  setTile(map, 31, 28, T.ENERGY_V);
-  setTile(map, 21, 25, T.ENERGY_H);
-  setTile(map, 21, 26, T.ENERGY_H);
-  setTile(map, 42, 25, T.ENERGY_H);
-  setTile(map, 42, 26, T.ENERGY_H);
-  // Big intersection at center
+  // Restore at firewall intersections
+  setTile(map, 30, 22, T.ENERGY_V); setTile(map, 31, 22, T.ENERGY_V);
+  setTile(map, 30, 28, T.ENERGY_V); setTile(map, 31, 28, T.ENERGY_V);
+  setTile(map, 22, 25, T.ENERGY_H); setTile(map, 22, 26, T.ENERGY_H);
+  setTile(map, 41, 25, T.ENERGY_H); setTile(map, 41, 26, T.ENERGY_H);
+  // Central nexus
   fillBlock(map, 28, 23, 6, 6, T.NEXUS);
   fillBlock(map, 30, 25, 2, 2, T.ENERGY_X);
 
-  // 6. Secondary circuit paths (zone connectors — dimmer traces)
-  //    Phishing connector
-  fillBlock(map, 5, 24, 16, 1, T.CIRCUIT_H);
-  fillBlock(map, 5, 27, 16, 1, T.CIRCUIT_H);
-  fillBlock(map, 11, 21, 1, 4, T.CIRCUIT_V);
-  //    Social connector
-  fillBlock(map, 43, 24, 14, 1, T.CIRCUIT_H);
-  fillBlock(map, 43, 27, 14, 1, T.CIRCUIT_H);
-  fillBlock(map, 52, 21, 1, 4, T.CIRCUIT_V);
-  //    Web connector
-  fillBlock(map, 43, 30, 14, 1, T.CIRCUIT_H);
-  fillBlock(map, 52, 29, 1, 4, T.CIRCUIT_V);
-  //    Malware connector
-  fillBlock(map, 5, 31, 16, 1, T.CIRCUIT_H);
-  fillBlock(map, 11, 31, 1, 6, T.CIRCUIT_V);
-  //    Scam connector
-  fillBlock(map, 43, 41, 14, 1, T.CIRCUIT_H);
-  fillBlock(map, 52, 37, 1, 5, T.CIRCUIT_V);
-  //    Darknet connector (N from centre nexus)
-  fillBlock(map, 30, 3, 2, 22, T.ENERGY_V);
+  // 6. Secondary circuit paths
+  fillBlock(map, 5,  24, 17, 1, T.CIRCUIT_H);
+  fillBlock(map, 5,  27, 17, 1, T.CIRCUIT_H);
+  fillBlock(map, 11, 21, 1,  4, T.CIRCUIT_V);
+  fillBlock(map, 42, 24, 14, 1, T.CIRCUIT_H);
+  fillBlock(map, 42, 27, 14, 1, T.CIRCUIT_H);
+  fillBlock(map, 52, 21, 1,  4, T.CIRCUIT_V);
+  fillBlock(map, 42, 30, 14, 1, T.CIRCUIT_H);
+  fillBlock(map, 52, 29, 1,  4, T.CIRCUIT_V);
+  fillBlock(map, 5,  31, 17, 1, T.CIRCUIT_H);
+  fillBlock(map, 11, 31, 1,  6, T.CIRCUIT_V);
+  fillBlock(map, 42, 41, 14, 1, T.CIRCUIT_H);
+  fillBlock(map, 52, 37, 1,  5, T.CIRCUIT_V);
+  fillBlock(map, 30, 3,  2, 22, T.ENERGY_V);
 
-  // 7. Relay nodes along paths
+  // 7. Relay nodes
   const nodePts = [
     [11,24],[11,27],[52,24],[52,27],[52,30],[11,32],[52,38],[52,42],
     [30,12],[30,17],[30,3],
@@ -180,93 +172,147 @@ function generateMap() {
   nodePts.forEach(([x,y]) => setTile(map, x, y, T.NODE));
 
   // 8. Darknet sector (N centre)
-  fillBlock(map, 26, 3, 10, 7, T.DARK);
-  fillBlock(map, 26, 3, 10, 1, T.DARK_WALL);
-  fillBlock(map, 26, 9, 10, 1, T.DARK_WALL);
-  fillBlock(map, 26, 3, 1, 7, T.DARK_WALL);
-  fillBlock(map, 35, 3, 1, 7, T.DARK_WALL);
-  fillBlock(map, 27, 4, 8, 5, T.DARK);
-  // Re-open NS road through darknet
-  setTile(map, 30, 3, T.ENERGY_V); setTile(map, 31, 3, T.ENERGY_V);
-  setTile(map, 30, 4, T.ENERGY_V); setTile(map, 31, 4, T.ENERGY_V);
-  setTile(map, 30, 5, T.ENERGY_V); setTile(map, 31, 5, T.ENERGY_V);
-  setTile(map, 30, 6, T.ENERGY_V); setTile(map, 31, 6, T.ENERGY_V);
-  setTile(map, 30, 7, T.ENERGY_V); setTile(map, 31, 7, T.ENERGY_V);
-  setTile(map, 30, 8, T.ENERGY_V); setTile(map, 31, 8, T.ENERGY_V);
-  setTile(map, 30, 9, T.ENERGY_V); setTile(map, 31, 9, T.ENERGY_V);
+  fillBlock(map, 26, 3,  10, 7, T.DARK);
+  fillBlock(map, 26, 3,  10, 1, T.DARK_WALL);
+  fillBlock(map, 26, 9,  10, 1, T.DARK_WALL);
+  fillBlock(map, 26, 3,  1,  7, T.DARK_WALL);
+  fillBlock(map, 35, 3,  1,  7, T.DARK_WALL);
+  fillBlock(map, 27, 4,  8,  5, T.DARK);
+  for (let dy = 3; dy <= 9; dy++) {
+    setTile(map, 30, dy, T.ENERGY_V);
+    setTile(map, 31, dy, T.ENERGY_V);
+  }
 
-  // 9. Phishing District (NW) — email server buildings
-  fillBlock(map, 4, 3, 17, 19, T.FLOOR);
-  placeServer(map, 5, 4, false);
-  placeServer(map, 10, 4, true);
-  placeServer(map, 15, 4, false);
-  placeServer(map, 5, 11, true);
-  placeServer(map, 12, 12, false);
-  placeAntenna(map, 8, 9);
+  // 9. Phishing District (NW)
+  fillBlock(map, 4, 3, 18, 19, T.FLOOR);
+  placeServer(map, 5,  4,  false);
+  placeServer(map, 10, 4,  true);
+  placeServer(map, 15, 4,  false);
+  placeServer(map, 5,  11, true);
+  placeServer(map, 13, 12, false);
+  placeAntenna(map, 8,  9);
   placeAntenna(map, 17, 8);
+  // Crates + hologram in open area
+  setTile(map,  7, 16, T.CRATE);
+  setTile(map,  9, 16, T.CRATE);
+  setTile(map, 18, 14, T.HOLOGRAM);
+  setTile(map, 14, 9,  T.HOLOGRAM);
+  // Barriers along south wall
+  fillBlock(map, 5, 18, 5, 1, T.BARRIER);
+  fillBlock(map, 12, 18, 5, 1, T.BARRIER);
+  // Corner lamps
+  setTile(map,  4,  3, T.LAMP_R);
+  setTile(map, 20,  3, T.LAMP_R);
+  setTile(map,  4, 20, T.LAMP_R);
+  setTile(map, 20, 20, T.LAMP_R);
 
-  // 10. Social Engineering Hub (NE) — broadcast towers
-  fillBlock(map, 43, 3, 17, 19, T.FLOOR);
-  placeServer(map, 44, 4, true);
-  placeServer(map, 50, 4, false);
-  placeServer(map, 56, 4, true);
-  placeServer(map, 44, 11, false);
-  placeServer(map, 52, 12, true);
-  placeAntenna(map, 48, 9);
-  placeAntenna(map, 55, 7);
+  // 10. Social Engineering Hub (NE)
+  fillBlock(map, 42, 3, 18, 19, T.FLOOR);
+  placeServer(map, 43, 4,  true);
+  placeServer(map, 49, 4,  false);
+  placeServer(map, 55, 4,  true);
+  placeServer(map, 43, 11, false);
+  placeServer(map, 51, 12, true);
+  placeAntenna(map, 47, 9);
+  placeAntenna(map, 54, 7);
+  // Crates + hologram
+  setTile(map, 47, 16, T.CRATE);
+  setTile(map, 49, 16, T.CRATE);
+  setTile(map, 43, 14, T.HOLOGRAM);
+  setTile(map, 57, 9,  T.HOLOGRAM);
+  fillBlock(map, 45, 18, 5, 1, T.BARRIER);
+  fillBlock(map, 52, 18, 5, 1, T.BARRIER);
+  // Corner lamps
+  setTile(map, 42,  3, T.LAMP_R);
+  setTile(map, 59,  3, T.LAMP_R);
+  setTile(map, 42, 20, T.LAMP_R);
+  setTile(map, 59, 20, T.LAMP_R);
 
   // 11. Web Threat Sector (E)
-  fillBlock(map, 43, 23, 17, 15, T.FLOOR);
-  placeServer(map, 45, 24, true);
-  placeServer(map, 52, 24, false);
-  placeServer(map, 57, 29, true);
-  placeAntenna(map, 49, 30);
-  placeAntenna(map, 55, 24);
+  fillBlock(map, 42, 23, 18, 15, T.FLOOR);
+  placeServer(map, 44, 24, true);
+  placeServer(map, 51, 24, false);
+  placeServer(map, 56, 30, true);
+  placeAntenna(map, 48, 30);
+  placeAntenna(map, 55, 25);
+  setTile(map, 59, 24, T.HOLOGRAM);
+  setTile(map, 44, 34, T.CRATE);
+  setTile(map, 46, 34, T.CRATE);
+  fillBlock(map, 50, 34, 4, 1, T.BARRIER);
+  // Corner lamps
+  setTile(map, 42, 23, T.LAMP_R);
+  setTile(map, 59, 23, T.LAMP_R);
+  setTile(map, 42, 36, T.LAMP_R);
+  setTile(map, 59, 36, T.LAMP_R);
 
-  // 12. Malware Quarantine (SW) — red containment zone
-  fillBlock(map, 4, 23, 17, 16, T.FLOOR_D);
-  // Containment fences with red tint (using FIREWALL tiles as containment)
-  fillBlock(map, 4, 23, 17, 1, T.FIREWALL_H);
-  fillBlock(map, 4, 38, 17, 1, T.FIREWALL_H);
-  fillBlock(map, 4, 23, 1, 16, T.FIREWALL_V);
-  fillBlock(map, 20, 23, 1, 16, T.FIREWALL_V);
-  placeServer(map, 6, 25, false);
+  // 12. Malware Quarantine (SW) — contained zone
+  fillBlock(map, 4, 23, 18, 16, T.FLOOR_D);
+  fillBlock(map, 4, 23, 18,  1, T.FIREWALL_H);
+  fillBlock(map, 4, 38, 18,  1, T.FIREWALL_H);
+  fillBlock(map, 4, 23,  1, 16, T.FIREWALL_V);
+  fillBlock(map, 21,23,  1, 16, T.FIREWALL_V);
+  placeServer(map,  6, 25, false);
   placeServer(map, 13, 25, true);
-  placeServer(map, 6, 32, true);
+  placeServer(map,  6, 32, true);
   placeServer(map, 14, 33, false);
   placeAntenna(map, 10, 30);
-  placeAntenna(map, 18, 27);
+  placeAntenna(map, 18, 28);
+  setTile(map,  7, 36, T.HOLOGRAM);
+  setTile(map, 16, 36, T.CRATE);
+  setTile(map, 18, 36, T.CRATE);
+  fillBlock(map, 9, 38, 5, 1, T.BARRIER);
+  // Corner lamps (inside containment — red fits the theme)
+  setTile(map,  5, 24, T.LAMP_R);
+  setTile(map, 20, 24, T.LAMP_R);
+  setTile(map,  5, 37, T.LAMP_R);
+  setTile(map, 20, 37, T.LAMP_R);
 
-  // 13. Scam Network Zone (SE) — neon flashy
-  fillBlock(map, 43, 33, 17, 15, T.FLOOR);
-  placeServer(map, 44, 34, true);
-  placeServer(map, 51, 34, false);
-  placeServer(map, 56, 39, true);
-  placeAntenna(map, 48, 40);
-  placeAntenna(map, 55, 35);
+  // 13. Scam Network Zone (SE)
+  fillBlock(map, 42, 33, 18, 16, T.FLOOR);
+  placeServer(map, 43, 34, true);
+  placeServer(map, 50, 34, false);
+  placeServer(map, 55, 39, true);
+  placeAntenna(map, 47, 40);
+  placeAntenna(map, 54, 36);
+  setTile(map, 58, 35, T.HOLOGRAM);
+  setTile(map, 43, 45, T.CRATE);
+  setTile(map, 45, 45, T.CRATE);
+  fillBlock(map, 50, 45, 5, 1, T.BARRIER);
+  // Corner lamps
+  setTile(map, 42, 33, T.LAMP_R);
+  setTile(map, 59, 33, T.LAMP_R);
+  setTile(map, 42, 48, T.LAMP_R);
+  setTile(map, 59, 48, T.LAMP_R);
 
-  // 14. Central Nexus decoration — data towers around hub
+  // 14. Central Nexus decoration
   const towerPts = [
     [25,23],[38,23],[25,28],[38,28],
     [25,25],[38,25],[28,22],[35,22],
     [28,29],[35,29],
   ];
   towerPts.forEach(([x,y]) => setTile(map, x, y, T.DATA_TOWER));
+  // Hologram display near nexus
+  setTile(map, 26, 21, T.HOLOGRAM);
+  setTile(map, 37, 21, T.HOLOGRAM);
 
-  // 15. Glitch tiles scattered in zone interiors
+  // 15. Red lamps at map outer corners (inside void border)
+  setTile(map,  3,  3, T.LAMP_R);
+  setTile(map, 60,  3, T.LAMP_R);
+  setTile(map,  3, 48, T.LAMP_R);
+  setTile(map, 60, 48, T.LAMP_R);
+
+  // 16. Glitch tiles — fewer, only in darknet + malware zones
   const glitchPts = [
-    [8,16],[15,16],[16,9],[7,9],
-    [47,16],[54,16],[47,8],[55,8],
-    [47,28],[54,28],[48,38],[55,38],
-    [8,28],[16,28],[9,36],[18,36],
-    [47,42],[55,42],
+    [47, 8],[55, 8],
+    [8,  28],[16, 28],
+    [27,  5],[33,  5],
   ];
   glitchPts.forEach(([x,y]) => setTile(map, x, y, T.GLITCH));
 
-  // 16. Terminal screens on some server tiles
+  // 17. Terminal screens on server tiles
   const termPts = [
-    [5,6],[10,6],[15,6],[44,6],[50,6],[56,6],
-    [45,26],[52,26],[6,27],[13,27],[44,36],[51,36],
+    [5,6],[10,6],[15,6],[43,6],[49,6],[55,6],
+    [44,26],[51,26],[6,27],[13,27],[43,36],[50,36],
   ];
   termPts.forEach(([x,y]) => setTile(map, x, y, T.TERMINAL));
 
@@ -296,24 +342,29 @@ function drawTile(ctx, tile, px, py, ts, tx, ty) {
   switch (tile) {
 
     case T.FLOOR: {
-      ctx.fillStyle = r < 0.18 ? '#0c1020' : r < 0.35 ? '#0a0e1c' : '#0b1018';
+      ctx.fillStyle = r < 0.18 ? '#111828' : r < 0.35 ? '#0f1424' : '#101620';
       ctx.fillRect(px, py, ts, ts);
       // grid lines
-      ctx.fillStyle = '#162040';
+      ctx.fillStyle = '#1e2e50';
       ctx.fillRect(px,      py,      ts, 1);
       ctx.fillRect(px,      py,      1,  ts);
       // faint circuit dot
-      if (r2 > 0.88) {
-        ctx.fillStyle = '#1a3060';
-        ctx.fillRect(px + (r3*14|0), py + (tileHash(tx,ty,3)*14|0), 1, 1);
+      if (r2 > 0.82) {
+        ctx.fillStyle = '#243870';
+        ctx.fillRect(px + (r3*14|0), py + (tileHash(tx,ty,3)*14|0), 2, 2);
+      }
+      // occasional hex pattern
+      if (r2 > 0.94) {
+        ctx.fillStyle = 'rgba(0,140,255,0.07)';
+        ctx.fillRect(px+4, py+4, ts-8, ts-8);
       }
       break;
     }
 
     case T.FLOOR_D: {
-      ctx.fillStyle = r < 0.2 ? '#060810' : '#07090e';
+      ctx.fillStyle = r < 0.2 ? '#0b0e18' : '#0d1020';
       ctx.fillRect(px, py, ts, ts);
-      ctx.fillStyle = '#0e1830';
+      ctx.fillStyle = '#182040';
       ctx.fillRect(px, py, ts, 1);
       ctx.fillRect(px, py, 1, ts);
       break;
@@ -605,6 +656,107 @@ function drawTile(ctx, tile, px, py, ts, tx, ty) {
       // top beacon
       ctx.fillStyle = r2 > 0.5 ? '#ff4040' : '#ff8080';
       ctx.fillRect(px+7, py+1, 2, 2);
+      break;
+    }
+
+    case T.LAMP_R: {
+      // Red warning lamp — corner light post
+      ctx.fillStyle = '#1a0608';
+      ctx.fillRect(px, py, ts, ts);
+      // pole base
+      ctx.fillStyle = '#2a1010';
+      ctx.fillRect(px+6, py+8, 4, ts-8);
+      // lamp housing
+      ctx.fillStyle = '#3a0808';
+      ctx.fillRect(px+3, py+2, 10, 7);
+      // lamp glass — animated flicker
+      const lampA = 0.7 + 0.3 * Math.sin(tileHash(tx,ty,5)*200 + tx * 0.4);
+      ctx.fillStyle = `rgba(255,30,30,${lampA})`;
+      ctx.fillRect(px+4, py+3, 8, 5);
+      // bright center
+      ctx.fillStyle = `rgba(255,120,120,${lampA * 0.9})`;
+      ctx.fillRect(px+5, py+4, 6, 3);
+      // glow halo
+      ctx.fillStyle = `rgba(255,0,0,${0.12 * lampA})`;
+      ctx.fillRect(px-2, py-2, ts+4, ts+4);
+      break;
+    }
+
+    case T.HOLOGRAM: {
+      // Holographic display pillar
+      ctx.fillStyle = '#050e18';
+      ctx.fillRect(px, py, ts, ts);
+      // pillar base
+      ctx.fillStyle = '#0a1e30';
+      ctx.fillRect(px+4, py+10, 8, ts-10);
+      ctx.fillStyle = '#0e2840';
+      ctx.fillRect(px+5, py+11, 6, ts-12);
+      // hologram screen (top)
+      ctx.fillStyle = '#041828';
+      ctx.fillRect(px+1, py+2, ts-2, 10);
+      // display content lines
+      ctx.fillStyle = `rgba(0,200,255,${0.6 + 0.4*r2})`;
+      ctx.fillRect(px+3, py+4, ts-6, 1);
+      ctx.fillRect(px+3, py+6, ts-8, 1);
+      ctx.fillRect(px+3, py+8, ts-10, 1);
+      // hologram shimmer
+      ctx.fillStyle = `rgba(0,220,255,0.15)`;
+      ctx.fillRect(px+1, py+2, ts-2, 10);
+      // scanning line effect
+      ctx.fillStyle = 'rgba(0,255,255,0.2)';
+      ctx.fillRect(px+3, py+3, ts-6, 2);
+      break;
+    }
+
+    case T.CRATE: {
+      // Cyber storage crate
+      ctx.fillStyle = '#0a1020';
+      ctx.fillRect(px, py, ts, ts);
+      // crate body
+      ctx.fillStyle = '#141e34';
+      ctx.fillRect(px+1, py+3, ts-2, ts-5);
+      // top panel
+      ctx.fillStyle = '#1c2848';
+      ctx.fillRect(px+1, py+3, ts-2, 5);
+      // corner bolts
+      ctx.fillStyle = '#2a3860';
+      ctx.fillRect(px+2, py+4, 2, 2);
+      ctx.fillRect(px+ts-4, py+4, 2, 2);
+      ctx.fillRect(px+2, py+ts-5, 2, 2);
+      ctx.fillRect(px+ts-4, py+ts-5, 2, 2);
+      // warning stripe
+      ctx.fillStyle = r < 0.5 ? '#cc8800' : '#00aaff';
+      ctx.fillRect(px+3, py+10, ts-6, 2);
+      // hazard symbol lines
+      ctx.fillStyle = '#253560';
+      ctx.fillRect(px+6, py+14, 4, 1);
+      ctx.fillRect(px+6, py+16, 6, 1);
+      ctx.fillRect(px+6, py+18, 4, 1);
+      // edge glow
+      ctx.strokeStyle = r < 0.5 ? 'rgba(200,130,0,0.3)' : 'rgba(0,160,255,0.3)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px+1, py+3, ts-2, ts-5);
+      break;
+    }
+
+    case T.BARRIER: {
+      // Low security barrier / railing
+      ctx.fillStyle = '#0c1020';
+      ctx.fillRect(px, py, ts, ts);
+      // barrier beam
+      ctx.fillStyle = '#1a2a50';
+      ctx.fillRect(px, py+6, ts, 4);
+      // stripe pattern
+      ctx.fillStyle = '#cc8800';
+      ctx.fillRect(px+0, py+7, 4, 2);
+      ctx.fillRect(px+8, py+7, 4, 2);
+      ctx.fillStyle = '#1a2a50';
+      ctx.fillRect(px+4, py+7, 4, 2);
+      ctx.fillRect(px+12, py+7, 4, 2);
+      // poles
+      ctx.fillStyle = '#253860';
+      ctx.fillRect(px+1, py+4, 2, ts-6);
+      ctx.fillRect(px+ts-3, py+4, 2, ts-6);
       break;
     }
 
@@ -1097,6 +1249,176 @@ function drawHudKeys(ctx, cw, ch, keys) {
   ctx.fillText('MOVE', kx, ky + 44);
 }
 
+/* ── NPC Quest definitions (fixed positions on map) ─────────── */
+const NPCS_DEF = [
+  {
+    id: 'mentor',    tx: 13, ty: 19,
+    emoji: '👨‍💻', name: 'MENTOR ALEX',
+    color: '#00d4ff',
+    dialog: 'Selamat datang Agent! Masuki zona PHISHING untuk berlatih deteksi email palsu.',
+  },
+  {
+    id: 'hacker',    tx: 50, ty: 19,
+    emoji: '🥷', name: 'SHADOW KAI',
+    color: '#00ff88',
+    dialog: 'Social Engineering itu berbahaya. Masuki zona SOCIAL ENG untuk belajar menangkalnya!',
+  },
+  {
+    id: 'analyst',   tx: 57, ty: 31,
+    emoji: '🔬', name: 'DR. REINA',
+    color: '#ffe566',
+    dialog: 'Analisis website mencurigakan di zona WEB THREAT. Cek SSL & domain dengan teliti!',
+  },
+  {
+    id: 'guard',     tx: 10, ty: 36,
+    emoji: '🛡️', name: 'GUARD ZERO',
+    color: '#ff9933',
+    dialog: 'Zona MALWARE QUARANTINE terkontaminasi. Bersiaplah sebelum masuk!',
+  },
+  {
+    id: 'detective', tx: 50, ty: 43,
+    emoji: '🕵️', name: 'AGENT REX',
+    color: '#ff3366',
+    dialog: 'Penipuan kripto merajalela! Lacak scammer di zona SCAM NETWORK.',
+  },
+  {
+    id: 'commander', tx: 30, ty: 14,
+    emoji: '🤖', name: 'AVA — A.I.',
+    color: '#aa44ff',
+    dialog: 'DARKNET SECTOR terkunci. Raih Level 10 untuk membuka akses ke zona terlarang ini.',
+  },
+];
+
+/* ── NPC sprite renderer (32×32) ────────────────────────────── */
+function drawNpcSprite(ctx, px, py, npc, time, nearPlayer) {
+  const x = Math.round(px);
+  const y = Math.round(py);
+  const s = RS;
+  const bob = Math.sin(time / 30) * s;
+
+  // Glow shadow
+  ctx.fillStyle = `rgba(${nearPlayer ? '255,200,0' : '80,180,255'},0.2)`;
+  ctx.beginPath();
+  ctx.ellipse(x + 16*s, y + 28*s, 9*s, 4*s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Body
+  ctx.fillStyle = '#050e20';
+  ctx.fillRect(x + 8*s, y + 13*s + bob, 16*s, 13*s);
+  ctx.fillStyle = npc.color + '44';
+  ctx.fillRect(x + 8*s, y + 13*s + bob, 16*s, 13*s);
+  // Chest accent
+  ctx.fillStyle = npc.color;
+  ctx.fillRect(x + 10*s, y + 15*s + bob, 12*s, 2*s);
+  ctx.fillRect(x + 12*s, y + 19*s + bob, 8*s, 1*s);
+  // Arms
+  ctx.fillStyle = '#041230';
+  ctx.fillRect(x + 4*s,  y + 13*s + bob, 4*s, 9*s);
+  ctx.fillRect(x + 24*s, y + 13*s + bob, 4*s, 9*s);
+  // Legs
+  ctx.fillStyle = '#030c1e';
+  ctx.fillRect(x + 8*s,  y + 24*s, 6*s, 7*s);
+  ctx.fillRect(x + 18*s, y + 24*s, 6*s, 7*s);
+  ctx.fillStyle = npc.color + '66';
+  ctx.fillRect(x + 8*s,  y + 29*s, 7*s, 2*s);
+  ctx.fillRect(x + 18*s, y + 29*s, 7*s, 2*s);
+
+  // Head
+  ctx.fillStyle = '#060f28';
+  ctx.fillRect(x + 7*s, y + 2*s + bob, 18*s, 12*s);
+  ctx.fillStyle = npc.color + '22';
+  ctx.fillRect(x + 7*s, y + 2*s + bob, 18*s, 12*s);
+  // Visor
+  ctx.fillStyle = npc.color + 'aa';
+  ctx.fillRect(x + 9*s, y + 5*s + bob, 14*s, 5*s);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x + 11*s, y + 6*s + bob, 4*s, 3*s);
+  ctx.fillRect(x + 17*s, y + 6*s + bob, 4*s, 3*s);
+  // Head outline
+  ctx.strokeStyle = npc.color;
+  ctx.lineWidth = s * 0.5;
+  ctx.strokeRect(x + 7*s, y + 2*s + bob, 18*s, 12*s);
+
+  // Name label
+  ctx.save();
+  ctx.font = `bold ${5*s}px "Share Tech Mono", monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  const labelA = 0.7 + 0.3 * Math.sin(time / 22);
+  ctx.fillStyle = `rgba(255,255,255,${labelA})`;
+  ctx.fillText(npc.name, x + 16*s, y + bob);
+  ctx.restore();
+
+  // Quest indicator (!) when near player
+  if (nearPlayer) {
+    const qA = 0.8 + 0.2 * Math.sin(time / 8);
+    ctx.save();
+    ctx.font = `bold ${7*s}px "Orbitron", monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillStyle = `rgba(255,220,0,${qA})`;
+    ctx.fillText('!', x + 16*s, y - 4*s + bob);
+    ctx.restore();
+  }
+}
+
+/* ── NPC dialog bubble renderer ─────────────────────────────── */
+function drawNpcDialog(ctx, px, py, npc, canvasW) {
+  const maxW = 240;
+  const pad  = 10;
+  ctx.font = '10px "Share Tech Mono", monospace';
+  const words = npc.dialog.split(' ');
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    const test = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW - pad * 2) { lines.push(cur); cur = w; }
+    else cur = test;
+  }
+  if (cur) lines.push(cur);
+
+  const lh    = 14;
+  const bw    = maxW;
+  const bh    = lines.length * lh + pad * 2 + 14;
+  let   bx    = Math.round(px) - bw / 2;
+  const by    = Math.round(py) - bh - 8;
+
+  bx = Math.max(4, Math.min(canvasW - bw - 4, bx));
+
+  // Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(bx + 2, by + 2, bw, bh);
+  // Background
+  ctx.fillStyle = 'rgba(4,10,28,0.95)';
+  ctx.fillRect(bx, by, bw, bh);
+  // Border
+  ctx.strokeStyle = npc.color;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(bx, by, bw, bh);
+  // Speaker name
+  ctx.font = `bold 10px "Orbitron", monospace`;
+  ctx.fillStyle = npc.color;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText(npc.name, bx + pad, by + pad);
+  // Dialog text
+  ctx.font = '10px "Share Tech Mono", monospace';
+  ctx.fillStyle = '#b0d0ff';
+  lines.forEach((line, i) => {
+    ctx.fillText(line, bx + pad, by + pad + 13 + i * lh);
+  });
+  // Tail pointer
+  ctx.fillStyle = 'rgba(4,10,28,0.95)';
+  ctx.beginPath();
+  ctx.moveTo(bx + bw/2 - 6, by + bh);
+  ctx.lineTo(bx + bw/2 + 6, by + bh);
+  ctx.lineTo(bx + bw/2, by + bh + 8);
+  ctx.fill();
+  ctx.strokeStyle = npc.color;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
 /* ── WorldMap class ─────────────────────────────────────────── */
 class WorldMap {
   constructor(container, onZoneClick) {
@@ -1143,6 +1465,10 @@ class WorldMap {
     this.encounterFlash = 0;
     this._encounterActive = false;
     this._encounterCooldown = 0;
+
+    // NPCs (quest givers — fixed positions, no patrolling)
+    this.npcs = NPCS_DEF.map(d => ({ ...d }));
+    this._activeNpcDialog = null;
   }
 
   init() {
@@ -1178,7 +1504,8 @@ class WorldMap {
     const t = this.map[ty][tx];
     return t !== T.VOID      && t !== T.SERVER    &&
            t !== T.FIREWALL_H && t !== T.FIREWALL_V &&
-           t !== T.DATA_TOWER && t !== T.ANTENNA   && t !== T.DARK_WALL;
+           t !== T.DATA_TOWER && t !== T.ANTENNA   && t !== T.DARK_WALL &&
+           t !== T.LAMP_R    && t !== T.HOLOGRAM  && t !== T.CRATE && t !== T.BARRIER;
   }
 
   _updatePlayer() {
@@ -1280,12 +1607,23 @@ class WorldMap {
     }
   }
 
+  _checkNpcs() {
+    const p = this.player;
+    let found = null;
+    for (const npc of this.npcs) {
+      const dist = Math.abs(p.tx - npc.tx) + Math.abs(p.ty - npc.ty);
+      if (dist <= 2) { found = npc; break; }
+    }
+    this._activeNpcDialog = found || null;
+  }
+
   _tick() {
     this.raf = requestAnimationFrame(() => this._tick());
     this.time++;
     this._updatePlayer();
     this._updateEnemies();
     this._checkEncounters();
+    this._checkNpcs();
     this._updateParticles();
     const spd = 0.12;
     this.camX += (this.targetCamX - this.camX) * spd;
@@ -1367,6 +1705,46 @@ class WorldMap {
       ctx.fillRect(ppx - 5, ppy - 5, 10, 10);
     }
 
+    // Red lamp glow overlay (animated, from LAMP_R tiles)
+    for (let ty = 0; ty < tilesY; ty++) {
+      for (let tx = 0; tx < tilesX; tx++) {
+        const mx = startTX + tx; const my = startTY + ty;
+        if (mx < 0 || my < 0 || mx >= MW || my >= MH) continue;
+        if (this.map[my][mx] !== T.LAMP_R) continue;
+        const lampPulse = 0.5 + 0.5 * Math.abs(Math.sin(this.time / 25 + mx * 0.3 + my * 0.2));
+        const cx = tx*ts + offX + ts/2;
+        const cy = ty*ts + offY + ts/2;
+        const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, ts * 1.8);
+        rg.addColorStop(0, `rgba(255,30,10,${0.20 * lampPulse})`);
+        rg.addColorStop(0.5, `rgba(255,0,0,${0.10 * lampPulse})`);
+        rg.addColorStop(1, 'rgba(255,0,0,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(cx - ts*1.8, cy - ts*1.8, ts*3.6, ts*3.6);
+      }
+    }
+
+    // Hologram shimmer overlay
+    for (let ty = 0; ty < tilesY; ty++) {
+      for (let tx = 0; tx < tilesX; tx++) {
+        const mx = startTX + tx; const my = startTY + ty;
+        if (mx < 0 || my < 0 || mx >= MW || my >= MH) continue;
+        if (this.map[my][mx] !== T.HOLOGRAM) continue;
+        const hp = 0.4 + 0.6 * Math.abs(Math.sin(this.time / 18 + mx));
+        ctx.fillStyle = `rgba(0,200,255,${0.06 * hp})`;
+        ctx.fillRect(tx*ts + offX - 4, ty*ts + offY - 12, ts + 8, ts + 16);
+      }
+    }
+
+    // NPC sprites
+    for (const npc of this.npcs) {
+      const npx = (npc.tx - this.camX) * ts;
+      const npy = (npc.ty - this.camY) * ts;
+      if (npx < -ts*2 || npx > w+ts || npy < -ts*2 || npy > h+ts) continue;
+      const p = this.player;
+      const dist = Math.abs(p.tx - npc.tx) + Math.abs(p.ty - npc.ty);
+      drawNpcSprite(ctx, npx, npy, npc, this.time, dist <= 2);
+    }
+
     // Enemy sprites
     for (const e of this.enemies) {
       const eTx = e.prevTx + (e.tx - e.prevTx) * e.t;
@@ -1404,8 +1782,16 @@ class WorldMap {
       }
     }
 
+    // NPC dialog bubble (active NPC near player)
+    if (this._activeNpcDialog) {
+      const npc = this._activeNpcDialog;
+      const npx = (npc.tx - this.camX) * ts;
+      const npy = (npc.ty - this.camY) * ts;
+      drawNpcDialog(ctx, npx + ts/2, npy, npc, w);
+    }
+
     // CRT scanline overlay
-    ctx.fillStyle = 'rgba(0,0,0,0.05)';
+    ctx.fillStyle = 'rgba(0,0,0,0.04)';
     for (let sy = 0; sy < h; sy += 3) ctx.fillRect(0, sy, w, 1);
 
     // Encounter flash (red danger overlay)
@@ -1423,10 +1809,10 @@ class WorldMap {
       ctx.restore();
     }
 
-    // Vignette
-    const vg = ctx.createRadialGradient(w/2, h/2, h*0.2, w/2, h/2, h*0.72);
+    // Vignette (lighter than before)
+    const vg = ctx.createRadialGradient(w/2, h/2, h*0.3, w/2, h/2, h*0.8);
     vg.addColorStop(0, 'transparent');
-    vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.28)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, w, h);
 
