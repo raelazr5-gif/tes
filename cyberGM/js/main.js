@@ -524,6 +524,8 @@ const ACHIEVEMENTS = [
   {id:'ach6',icon:'💰',name:'Shopping Spree',desc:'Beli 3 item dari shop',condition:p=>(p.researchData.shopPurchases||0)>=3},
   {id:'ach7',icon:'🌳',name:'Skill Collector',desc:'Pelajari 3 skill',condition:p=>p.learnedSkills.length>=3},
   {id:'ach8',icon:'👑',name:'Cyber Legend',desc:'Capai Level 5',condition:p=>p.level>=5},
+  {id:'ach_quest_master',icon:'🌐',name:'CYBER GUARDIAN',desc:'Selesaikan semua quest NPC di Duel Arena',
+    condition:p=>Array.isArray(p.questLog)&&p.questLog.filter(q=>q.zoneCompleted).length>=5},
 ];
 
 /* ════════════════════════════════════
@@ -563,6 +565,7 @@ function createPlayer(name, avatar, spec='analyst', email='', fullname='') {
     unlockedAchievements: [],
     streak: 0,
     questLog: [],
+    questMasterRewarded: false,
     researchData: {
       totalSessions: 0,
       missionsCompleted: 0,
@@ -592,6 +595,7 @@ function migratePlayer(saved) {
     completedMissions: Array.isArray(saved.completedMissions) ? saved.completedMissions : base.completedMissions,
     unlockedAchievements: Array.isArray(saved.unlockedAchievements) ? saved.unlockedAchievements : base.unlockedAchievements,
     questLog: Array.isArray(saved.questLog) ? saved.questLog : base.questLog,
+    questMasterRewarded: saved.questMasterRewarded || false,
   };
 }
 function accuracy(p) {
@@ -2249,6 +2253,46 @@ function markNpcVisited(npcId) {
   }
 }
 
+function _applyXpReward(xp) {
+  const p = G.player;
+  p.exp += xp;
+  while (p.exp >= p.expNeeded) {
+    p.exp -= p.expNeeded;
+    p.level++;
+    p.expNeeded = Math.round(p.expNeeded * 1.4);
+    p.skillPoints++;
+    p.hp = p.maxHp; p.stamina = p.maxStamina;
+    notify('LEVEL UP! 🎉', 'Kamu naik ke Level ' + p.level + '! +1 Skill Point', 'notif-yellow');
+  }
+}
+
+function checkAllQuestsComplete() {
+  const p = G.player;
+  if (!p || p.questMasterRewarded) return;
+  const nonLocked = QUEST_NPCS.filter(n => !n.locked);
+  const allDone = nonLocked.every(npc => p.questLog?.find(q => q.npcId === npc.id && q.zoneCompleted));
+  if (!allDone) return;
+
+  p.questMasterRewarded = true;
+  p.credits += 1000;
+  _applyXpReward(500);
+  p.skillPoints += 2;
+
+  // Unlock the CYBER GUARDIAN achievement
+  if (!p.unlockedAchievements.includes('ach_quest_master')) {
+    p.unlockedAchievements.push('ach_quest_master');
+  }
+
+  savePlayer();
+  updateSidebar();
+  updateQuestBadge();
+
+  // Epic multi-line notification sequence
+  setTimeout(() => notify('🌐 CYBER GUARDIAN 🌐', 'Semua quest NPC selesai! Gelar CYBER GUARDIAN telah diraih!', 'notif-yellow'), 200);
+  setTimeout(() => notify('💎 REWARD SPESIAL', '+500 XP  +1000 CR  +2 Skill Points — Kamu adalah Guardian sejati!', 'notif-green'), 1400);
+  setTimeout(() => notify('🏆 ACHIEVEMENT', '🌐 CYBER GUARDIAN: Selesaikan semua quest NPC di Duel Arena', 'notif-yellow'), 2600);
+}
+
 function markQuestZoneDone(zone) {
   if (!G.player || !Array.isArray(G.player.questLog)) return;
   const npc = QUEST_NPCS.find(n => n.zone === zone);
@@ -2257,23 +2301,15 @@ function markQuestZoneDone(zone) {
   if (entry && !entry.zoneCompleted) {
     entry.zoneCompleted = true;
     entry.completedAt = Date.now();
-    // Grant rewards
     const p = G.player;
-    p.exp     += npc.xp;
     p.credits += npc.cr;
-    // Level-up check
-    while (p.exp >= p.expNeeded) {
-      p.exp -= p.expNeeded;
-      p.level++;
-      p.expNeeded = Math.round(p.expNeeded * 1.4);
-      p.skillPoints++;
-      p.hp = p.maxHp; p.stamina = p.maxStamina;
-      notify('LEVEL UP! 🎉', 'Kamu naik ke Level ' + p.level + '! +1 Skill Point', 'notif-yellow');
-    }
+    _applyXpReward(npc.xp);
     savePlayer();
     updateSidebar();
     updateQuestBadge();
     notify('QUEST SELESAI! ✅', `${npc.emoji} ${npc.name} — Reward diklaim: +${npc.xp} XP & +${npc.cr} CR!`, 'notif-green');
+    // Check if all quests are now done
+    checkAllQuestsComplete();
   }
 }
 
@@ -2333,7 +2369,44 @@ function renderQuestLog() {
         </div>`;
       }).join('')}
     </div>
-    <div style="margin-top:16px;font-size:10px;color:var(--text3);">
+
+    <!-- MASTER CHALLENGE BANNER -->
+    ${(() => {
+      const nonLocked = QUEST_NPCS.filter(n => !n.locked);
+      const nonLockedCompleted = log.filter(q => q.zoneCompleted && QUEST_NPCS.find(n => n.id === q.npcId && !n.locked)).length;
+      const masterDone = G.player?.questMasterRewarded;
+      const pct = Math.round(nonLockedCompleted / nonLocked.length * 100);
+      return `
+      <div style="margin-top:18px;background:${masterDone ? 'linear-gradient(135deg,#1a0a3a,#0d1f33)' : 'var(--surface2)'};border:1px solid ${masterDone ? '#aa44ff' : '#44336688'};padding:18px;position:relative;overflow:hidden;">
+        ${masterDone ? `<div style="position:absolute;top:0;left:0;width:100%;height:3px;background:linear-gradient(90deg,#aa44ff,#00d4ff,#00ff88);"></div>` : ''}
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <div style="font-size:38px;filter:${masterDone ? 'drop-shadow(0 0 8px #aa44ff)' : 'grayscale(0.6)'};">🌐</div>
+          <div style="flex:1;">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;flex-wrap:wrap;">
+              <span style="font-family:var(--hud);font-size:13px;color:${masterDone ? '#aa44ff' : '#9966bb'};letter-spacing:2px;">MASTER QUEST — CYBER GUARDIAN</span>
+              ${masterDone
+                ? `<span style="font-family:var(--hud);font-size:9px;color:#aa44ff;border:1px solid #aa44ff55;padding:2px 8px;background:#aa44ff11;">🏆 SELESAI</span>`
+                : `<span style="font-family:var(--hud);font-size:9px;color:#667799;border:1px solid #44336644;padding:2px 8px;">${nonLockedCompleted}/${nonLocked.length} ZONA</span>`}
+            </div>
+            <div style="font-size:10px;color:var(--text3);margin-bottom:8px;">
+              ${masterDone
+                ? '🏅 Kamu telah menguasai semua zona ancaman siber. Gelar CYBER GUARDIAN telah diraih!'
+                : 'Selesaikan semua 5 quest NPC untuk mendapat gelar CYBER GUARDIAN dan reward eksklusif.'}
+            </div>
+            <div style="background:#111;height:6px;width:100%;border-radius:0;margin-bottom:6px;position:relative;">
+              <div style="height:100%;width:${masterDone ? 100 : pct}%;background:${masterDone ? 'linear-gradient(90deg,#aa44ff,#00d4ff)' : '#6633aa'};transition:width 0.6s;"></div>
+            </div>
+            <div style="font-size:10px;color:${masterDone ? '#aa44ff' : '#9966bb'};">
+              ${masterDone
+                ? '✅ Reward diklaim: +500 XP  +1000 CR  +2 Skill Points  +Achievement 🌐'
+                : `Grand Reward: <strong style="color:#ffe566">+500 XP  +1000 CR  +2 Skill Points  +Achievement 🌐</strong>`}
+            </div>
+          </div>
+        </div>
+      </div>`;
+    })()}
+
+    <div style="margin-top:12px;font-size:10px;color:var(--text3);">
       💡 Tip: Buka panel <strong>DUEL ARENA</strong>, jelajahi peta, dan dekati NPC untuk mendapat dialog dan mengaktifkan quest mereka.
     </div>
   `;
