@@ -293,6 +293,10 @@ function startDuel(battleState, player) {
   const et = ENEMY_TYPES[0];
   battleState.enemyHp    = et.baseHp;
   battleState.enemyMaxHp = et.baseHp;
+  player.shield         = 0;
+  player.totalDmgDealt  = 0;
+  player.correctAnswers = 0;
+  player.totalAnswers   = 0;
   state = {
     battle: battleState, player,
     time: 0, intro: true, introTime: 0, shake: 0,
@@ -301,6 +305,10 @@ function startDuel(battleState, player) {
     roundClearing: false,
     gameOver: false, gameResult: null,
     enemyType: 0,
+    turnPhase: 'player',
+    turn: 1,
+    cooldowns: {},
+    shownRageWarning: false,
     heldKeys: { left: false, right: false, up: false },
     chars: {
       player: makeChar(0.22),
@@ -497,30 +505,41 @@ function render(s) {
     ctx.fillRect(p.x, p.y, p.s, p.s);
   });
 
-  // ── Victory / Defeat overlay ──────────────────────────────────
+  // ── Victory / Defeat — subtle canvas tint only (HTML overlay handles the rest)
   if (s.gameOver) {
-    const dp = devicePixelRatio;
     const isWin = s.gameResult === 'win';
-    const col   = isWin ? '#00fff0' : '#ff3366';
-    const bg    = isWin ? 'rgba(0,255,240,0.12)' : 'rgba(255,51,102,0.14)';
+    const bg = isWin ? 'rgba(0,255,240,0.08)' : 'rgba(255,30,60,0.10)';
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
-    // pulsing outer rect
-    const pulse2 = Math.abs(Math.sin(s.time / 200));
+    const pulse2 = Math.abs(Math.sin(s.time / 220));
+    const col = isWin ? '#00fff0' : '#ff3366';
     ctx.strokeStyle = col;
-    ctx.lineWidth = 3 * dp * pulse2;
-    ctx.strokeRect(12*dp, 12*dp, w - 24*dp, h - 24*dp);
-    // big label
-    ctx.fillStyle = col;
+    ctx.lineWidth = (2 + pulse2 * 2) * devicePixelRatio;
+    ctx.globalAlpha = 0.35 + pulse2 * 0.3;
+    ctx.strokeRect(8*devicePixelRatio, 8*devicePixelRatio, w - 16*devicePixelRatio, h - 16*devicePixelRatio);
+    ctx.globalAlpha = 1;
+  }
+
+  // ── Turn phase indicator (top-center) ────────────────────────
+  if (!s.intro && !s.gameOver && s.turnPhase) {
+    const dp = devicePixelRatio;
+    const isEnemy = s.turnPhase === 'enemy';
+    const col = isEnemy ? '#ff7755' : '#00ccff';
+    const txt = isEnemy ? '⚡ ENEMY TURN' : `▶ PLAYER TURN ${s.turn || 1}`;
+    const bw = 160 * dp, bh = 22 * dp;
+    const bx = w / 2 - bw / 2, by = 6 * dp;
+    ctx.fillStyle   = isEnemy ? 'rgba(255,60,30,0.18)' : 'rgba(0,180,255,0.14)';
+    ctx.strokeStyle = col;
+    ctx.lineWidth   = 1 * dp;
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeRect(bx, by, bw, bh);
+    ctx.fillStyle  = col;
+    ctx.font       = `bold ${10 * dp}px Orbitron, monospace`;
+    ctx.textAlign  = 'center';
     ctx.shadowColor = col;
-    ctx.shadowBlur = 30 * dp;
-    ctx.font = `bold ${64 * dp}px Orbitron, Share Tech Mono, monospace`;
-    ctx.textAlign = 'center';
-    ctx.fillText(isWin ? 'VICTORY!' : 'DEFEAT', w / 2, h * 0.42);
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    ctx.font = `${18 * dp}px Share Tech Mono, monospace`;
-    ctx.fillText(isWin ? 'Sistem aman — Hacker berhasil dilumpuhkan!' : 'Sistem dibobol — Pelajari lagi keamanan siber!', w / 2, h * 0.56);
+    ctx.shadowBlur  = 8 * dp;
+    ctx.fillText(txt, w / 2, by + 15 * dp);
+    ctx.shadowBlur  = 0;
   }
 
   // ── Round clear banner ────────────────────────────────────────
@@ -699,60 +718,95 @@ function handleDuelKey(key, isDown) {
   }
 }
 
-// Skill definitions
+// Skill definitions — dmg=enemy HP, shield=player shield, cooldown=turns before reuse
 const SKILL_DATA = {
-  atk:      { label: 'Basic Strike',  dmg: 12, heal: 0,  cDmg: 7,  color: '#ff6633' },
-  scan:     { label: 'Scan Email',    dmg: 18, heal: 0,  cDmg: 12, color: '#00d8ff' },
-  analyze:  { label: 'Analyze',       dmg: 26, heal: 0,  cDmg: 16, color: '#6699ff' },
-  sandbox:  { label: 'Sandbox',       dmg: 38, heal: 0,  cDmg: 20, color: '#ffaa44' },
-  firewall: { label: 'Firewall',      dmg: 10, heal: 0,  cDmg: 6,  color: '#cc88ff' },
-  incident: { label: 'Incident Resp', dmg: 0,  heal: 20, cDmg: 10, color: '#00ee88' },
-  isolate:  { label: 'Isolate',       dmg: 50, heal: 0,  cDmg: 24, color: '#ffdd22' },
+  atk:      { label: 'Basic Strike',  dmg: 12, heal: 0,  shield: 0,  cDmg: 7,  color: '#ff6633', cooldown: 0 },
+  scan:     { label: 'Scan Email',    dmg: 18, heal: 0,  shield: 0,  cDmg: 12, color: '#00d8ff', cooldown: 0 },
+  analyze:  { label: 'Analyze',       dmg: 26, heal: 0,  shield: 0,  cDmg: 16, color: '#6699ff', cooldown: 0 },
+  sandbox:  { label: 'Sandbox',       dmg: 38, heal: 0,  shield: 0,  cDmg: 20, color: '#ffaa44', cooldown: 2 },
+  firewall: { label: 'Firewall',      dmg: 6,  heal: 0,  shield: 24, cDmg: 6,  color: '#cc88ff', cooldown: 0 },
+  incident: { label: 'Incident Resp', dmg: 0,  heal: 20, shield: 0,  cDmg: 10, color: '#00ee88', cooldown: 0 },
+  isolate:  { label: 'Isolate',       dmg: 50, heal: 0,  shield: 0,  cDmg: 24, color: '#ffdd22', cooldown: 3 },
 };
 
 function performDuelSkill(skillId) {
-  if (!state || state.gameOver || state.roundClearing) return;
+  if (!state || state.gameOver || state.roundClearing || state.turnPhase === 'enemy') return;
+  // Cooldown guard
+  if ((state.cooldowns[skillId] || 0) > 0) {
+    if (window.appendBattleLog) window.appendBattleLog(`⏳ ${skillId.toUpperCase()} on cooldown (${state.cooldowns[skillId]} turns)`);
+    return;
+  }
   const sk = SKILL_DATA[skillId] || SKILL_DATA.scan;
   const q  = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
   const playerChar = state.chars.player;
   const enemyChar  = state.chars.enemy;
+  setTurnPhase('resolving');
   playAnim(playerChar, 'attack');
   setTimeout(() => {
     showQuestionModal(q, (ans) => {
       const correct = (ans === 'yes') === q.ok;
       if (q.insight) showInsightToast(q.insight, correct);
+      state.player.totalAnswers = (state.player.totalAnswers || 0) + 1;
 
       triggerArenaEffect('attack');
       if (correct) {
+        state.player.correctAnswers = (state.player.correctAnswers || 0) + 1;
         playAnim(enemyChar, 'hit');
         if (sk.heal > 0) {
-          // Healing skill
           const healed = Math.min(sk.heal, (state.player.maxHp || 100) - state.player.hp);
           state.player.hp = Math.min(state.player.maxHp || 100, state.player.hp + sk.heal);
           state.effects.push({ text: `+${healed} HP`, x: canvas.width * 0.22, y: canvas.height * 0.42, t: 1400, color: '#00ee88' });
           spawnParticles(canvas.width * 0.22, canvas.height * 0.45, '#00ee88');
           triggerArenaEffect('hit-enemy');
           if (window.appendBattleLog) window.appendBattleLog(`✓ Benar! ${sk.label} pulihkan +${healed} HP.`);
+        } else if (sk.shield > 0) {
+          // Firewall: deal small dmg + grant shield
+          if (sk.dmg > 0) {
+            state.battle.enemyHp = Math.max(0, state.battle.enemyHp - sk.dmg);
+            state.player.totalDmgDealt = (state.player.totalDmgDealt || 0) + sk.dmg;
+            state.effects.push({ text: `−${sk.dmg} HP`, x: canvas.width * 0.75, y: canvas.height * 0.44, t: 1200, color: sk.color });
+          }
+          state.player.shield = Math.min(60, (state.player.shield || 0) + sk.shield);
+          state.effects.push({ text: `🛡 +${sk.shield} SHIELD`, x: canvas.width * 0.22, y: canvas.height * 0.40, t: 1600, color: '#88ccff' });
+          spawnParticles(canvas.width * 0.22, canvas.height * 0.45, '#88ccff');
+          triggerArenaEffect('hit-enemy');
+          if (window.appendBattleLog) window.appendBattleLog(`✓ Benar! FIREWALL aktif — Shield +${sk.shield} HP!`);
+          if (window.renderBattleUI) window.renderBattleUI();
         } else {
           const isCrit = skillId === 'isolate';
-          const dmgText = isCrit ? `CRITICAL −${sk.dmg}` : `−${sk.dmg} HP`;
+          const dmgText = isCrit ? `💥 CRITICAL −${sk.dmg}!` : `−${sk.dmg} HP`;
           state.battle.enemyHp = Math.max(0, state.battle.enemyHp - sk.dmg);
+          state.player.totalDmgDealt = (state.player.totalDmgDealt || 0) + sk.dmg;
           state.effects.push({ text: dmgText, x: canvas.width * 0.75, y: canvas.height * 0.40, t: 1600, color: sk.color });
           spawnParticles(canvas.width * 0.75, canvas.height * 0.45, sk.color);
           triggerArenaEffect('hit-enemy');
           if (window.appendBattleLog) window.appendBattleLog(`✓ Benar! ${sk.label}${isCrit ? ' — CRITICAL HIT' : ''} mengena ${sk.dmg} HP.`);
         }
+        // Apply cooldown
+        if (sk.cooldown > 0) {
+          state.cooldowns[skillId] = sk.cooldown;
+          updateCooldownBadges();
+        }
       } else {
         playAnim(playerChar, 'hit');
-        state.player.hp = Math.max(0, state.player.hp - sk.cDmg);
-        state.effects.push({ text: `−${sk.cDmg} HP`, x: canvas.width * 0.22, y: canvas.height * 0.42, t: 1400, color: '#ff8888' });
+        const rawDmg = sk.cDmg;
+        let absorbed = 0;
+        if ((state.player.shield || 0) > 0) {
+          absorbed = Math.min(state.player.shield, rawDmg);
+          state.player.shield -= absorbed;
+        }
+        const actualDmg = Math.max(0, rawDmg - absorbed);
+        state.player.hp = Math.max(0, state.player.hp - actualDmg);
+        if (absorbed > 0) state.effects.push({ text: `🛡 −${absorbed}`, x: canvas.width * 0.22, y: canvas.height * 0.34, t: 1000, color: '#88ccff' });
+        if (actualDmg > 0) state.effects.push({ text: `−${actualDmg} HP`, x: canvas.width * 0.22, y: canvas.height * 0.42, t: 1400, color: '#ff8888' });
         spawnParticles(canvas.width * 0.22, canvas.height * 0.45, '#ff6677');
         triggerArenaEffect('hit-player');
-        if (window.appendBattleLog) window.appendBattleLog(`✗ Salah! Musuh counter −${sk.cDmg} HP.`);
+        if (window.appendBattleLog) window.appendBattleLog(`✗ Salah! Counter −${actualDmg} HP${absorbed ? ` (−${absorbed} shield)` : ''}.`);
       }
       setTimeout(() => { playAnim(playerChar, 'idle'); playAnim(enemyChar, 'idle'); }, 600);
       if (window.renderBattleUI) window.renderBattleUI();
       checkDuelEnd();
+      if (state && !state.gameOver) startEnemyTurn();
     });
   }, 380);
 }
@@ -784,38 +838,50 @@ function triggerArenaEffect(type) {
 }
 
 function performBasicAtk() {
-  if (!state || state.gameOver || state.roundClearing) return;
+  if (!state || state.gameOver || state.roundClearing || state.turnPhase === 'enemy') return;
   const sk = SKILL_DATA.atk;
-  const player = window.G?.player;
-  const boosted = player?.learnedSkills?.includes('a3');
+  const boosted = state.player?.learnedSkills?.includes('a3');
   const dmg = boosted ? Math.round(sk.dmg * 1.35) : sk.dmg;
   const q = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
   const playerChar = state.chars.player;
   const enemyChar  = state.chars.enemy;
+  setTurnPhase('resolving');
   playAnim(playerChar, 'attack');
   triggerArenaEffect('attack');
   setTimeout(() => {
     showQuestionModal(q, (ans) => {
       const correct = (ans === 'yes') === q.ok;
       if (q.insight) showInsightToast(q.insight, correct);
+      state.player.totalAnswers = (state.player.totalAnswers || 0) + 1;
       if (correct) {
+        state.player.correctAnswers = (state.player.correctAnswers || 0) + 1;
+        state.player.totalDmgDealt  = (state.player.totalDmgDealt  || 0) + dmg;
         playAnim(enemyChar, 'hit');
         state.battle.enemyHp = Math.max(0, state.battle.enemyHp - dmg);
         state.effects.push({ text: `−${dmg} HP`, x: canvas.width * 0.75, y: canvas.height * 0.40, t: 1400, color: sk.color });
         spawnParticles(canvas.width * 0.75, canvas.height * 0.45, sk.color);
         triggerArenaEffect('hit-enemy');
-        if (window.appendBattleLog) window.appendBattleLog(`⚔ STRIKE! Basic Attack mengena ${dmg} HP${boosted ? ' (boosted!)' : ''}.`);
+        if (window.appendBattleLog) window.appendBattleLog(`⚔ STRIKE! ${dmg} HP${boosted ? ' [BOOSTED]' : ''}.`);
       } else {
         playAnim(playerChar, 'hit');
-        state.player.hp = Math.max(0, state.player.hp - sk.cDmg);
-        state.effects.push({ text: `−${sk.cDmg} HP`, x: canvas.width * 0.22, y: canvas.height * 0.42, t: 1400, color: '#ff8888' });
+        const rawDmg = sk.cDmg;
+        let absorbed = 0;
+        if ((state.player.shield || 0) > 0) {
+          absorbed = Math.min(state.player.shield, rawDmg);
+          state.player.shield -= absorbed;
+        }
+        const actualDmg = Math.max(0, rawDmg - absorbed);
+        state.player.hp = Math.max(0, state.player.hp - actualDmg);
+        if (absorbed > 0) state.effects.push({ text: `🛡 −${absorbed}`, x: canvas.width * 0.22, y: canvas.height * 0.34, t: 1000, color: '#88ccff' });
+        if (actualDmg > 0) state.effects.push({ text: `−${actualDmg} HP`, x: canvas.width * 0.22, y: canvas.height * 0.42, t: 1400, color: '#ff8888' });
         spawnParticles(canvas.width * 0.22, canvas.height * 0.45, '#ff6677');
         triggerArenaEffect('hit-player');
-        if (window.appendBattleLog) window.appendBattleLog(`✗ Miss! Counter attack −${sk.cDmg} HP.`);
+        if (window.appendBattleLog) window.appendBattleLog(`✗ Miss! Counter −${actualDmg} HP.`);
       }
       setTimeout(() => { playAnim(playerChar, 'idle'); playAnim(enemyChar, 'idle'); }, 600);
       if (window.renderBattleUI) window.renderBattleUI();
       checkDuelEnd();
+      if (state && !state.gameOver) startEnemyTurn();
     });
   }, 300);
 }
@@ -850,7 +916,6 @@ function spawnParticles(x,y,color){
 function checkDuelEnd() {
   if (!state) return;
 
-  // Player HP zero → defeat
   if (state.player.hp <= 0) {
     state.player.hp = 0;
     if (window.appendBattleLog) window.appendBattleLog('SYSTEM BREACHED — Hacker menang!');
@@ -859,44 +924,252 @@ function checkDuelEnd() {
     spawnParticles(canvas.width * 0.7, canvas.height * 0.4, '#ff2244');
     state.gameOver = true;
     state.gameResult = 'lose';
+    setTurnPhase('resolving');
     if (window.renderBattleUI) window.renderBattleUI();
-    setTimeout(() => { if (window.exitBattle) window.exitBattle(); stopDuel(); }, 3000);
+    setTimeout(showDefeatOverlay, 700);
     return;
   }
 
-  // Enemy HP zero → round clear or final victory
   if (state.battle.enemyHp <= 0) {
     if (state.round < state.maxRounds) {
-      // Advance to next round
       state.round++;
       state.enemyType = Math.min(state.round - 1, ENEMY_TYPES.length - 1);
       const nextEt = ENEMY_TYPES[state.enemyType];
       state.battle.enemyHp    = nextEt.baseHp;
       state.battle.enemyMaxHp = nextEt.baseHp;
-      // Update enemy name display
+      state.shownRageWarning  = false;
       const enameEl = document.getElementById('battle-enemy-name');
       if (enameEl) enameEl.textContent = nextEt.name;
-      // Show round-clear banner
       state.roundClearing = true;
       state.roundClearTime = 0;
-      // Spawn victory particles
       spawnParticles(canvas.width * 0.75, canvas.height * 0.45, '#00fff0');
       spawnParticles(canvas.width * 0.5,  canvas.height * 0.3,  '#ffcc44');
       if (window.appendBattleLog) window.appendBattleLog(`ROUND ${state.round - 1} CLEAR! Maju ke Round ${state.round}!`);
       if (window.renderBattleUI) window.renderBattleUI();
     } else {
-      // Final victory
-      spawnParticles(canvas.width * 0.5, canvas.height * 0.4, '#00fff0');
-      spawnParticles(canvas.width * 0.3, canvas.height * 0.3, '#ffcc44');
-      spawnParticles(canvas.width * 0.7, canvas.height * 0.3, '#00fff0');
-      spawnParticles(canvas.width * 0.5, canvas.height * 0.6, '#ffcc44');
+      for (let i = 0; i < 6; i++) {
+        spawnParticles(canvas.width * (0.2 + Math.random() * 0.6), canvas.height * (0.2 + Math.random() * 0.6),
+          Math.random() > 0.5 ? '#00fff0' : '#ffcc44');
+      }
       if (window.appendBattleLog) window.appendBattleLog('HACKER DILUMPUHKAN — SISTEM AMAN!');
       state.gameOver = true;
       state.gameResult = 'win';
+      setTurnPhase('resolving');
       if (window.renderBattleUI) window.renderBattleUI();
-      setTimeout(() => { if (window.exitBattle) window.exitBattle(); stopDuel(); }, 3500);
+      setTimeout(showVictoryOverlay, 700);
     }
   }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   TURN MANAGEMENT
+═══════════════════════════════════════════════════════════ */
+function setTurnPhase(phase) {
+  if (!state) return;
+  state.turnPhase = phase;
+  const bar = document.getElementById('duel-action-bar');
+  if (bar) bar.classList.toggle('duel-enemy-turn', phase === 'enemy' || phase === 'resolving');
+  const el = document.getElementById('battle-turn');
+  if (el) {
+    if (phase === 'player') {
+      el.textContent = `TURN ${state.turn} — PLAYER`;
+      el.style.color = '#88ccff';
+      el.style.borderColor = 'rgba(100,180,255,0.3)';
+    } else if (phase === 'enemy') {
+      el.textContent = `TURN ${state.turn} — ENEMY`;
+      el.style.color = '#ff7755';
+      el.style.borderColor = 'rgba(255,100,60,0.4)';
+    }
+  }
+}
+
+function tickCooldowns() {
+  if (!state) return;
+  state.cooldowns = state.cooldowns || {};
+  Object.keys(state.cooldowns).forEach(k => {
+    state.cooldowns[k] = Math.max(0, state.cooldowns[k] - 1);
+    if (state.cooldowns[k] === 0) delete state.cooldowns[k];
+  });
+  updateCooldownBadges();
+}
+
+function updateCooldownBadges() {
+  const cds = state?.cooldowns || {};
+  ['sandbox', 'isolate'].forEach(id => {
+    const btn = document.querySelector(`.dsk-${id}`);
+    if (!btn) return;
+    const cd = cds[id] || 0;
+    btn.disabled = cd > 0 || btn.classList.contains('dsk-locked');
+    let badge = btn.querySelector('.dsk-cd-badge');
+    if (cd > 0) {
+      if (!badge) { badge = document.createElement('span'); badge.className = 'dsk-cd-badge'; btn.appendChild(badge); }
+      badge.textContent = cd;
+    } else { badge?.remove(); }
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ENEMY AI TURN
+═══════════════════════════════════════════════════════════ */
+function startEnemyTurn() {
+  if (!state || state.gameOver || state.roundClearing) return;
+  setTurnPhase('enemy');
+  if (window.appendBattleLog) window.appendBattleLog('——— ENEMY TURN ———');
+  const thinkDelay = 850 + Math.random() * 400;
+  setTimeout(() => {
+    if (!state || state.gameOver) return;
+    const pct = state.battle.enemyHp / (state.battle.enemyMaxHp || 80);
+    const isRaged = pct < 0.3;
+    const roll = Math.random();
+    let move;
+    if (isRaged && roll < 0.45)
+      move = { name: '💢 RAGE STRIKE', dmg: Math.floor(18 + Math.random() * 10), bypass: false, rage: true };
+    else if (roll < 0.12)
+      move = { name: '💻 HACK BYPASS',  dmg: Math.floor(14 + Math.random() * 6), bypass: true,  rage: false };
+    else
+      move = { name: '👾 ATTACK',       dmg: Math.floor(8  + Math.random() * 8), bypass: false, rage: false };
+
+    const ec = state.chars.enemy;
+    if (ec) { ec.attackLean = 1; setTimeout(() => { if (ec) ec.attackLean = 0; }, 450); }
+    triggerArenaEffect('hit-player');
+    playAnim(state.chars.player, 'hit');
+
+    let dmg = move.dmg;
+    let shieldMsg = '';
+    if (!move.bypass && (state.player.shield || 0) > 0) {
+      const absorbed = Math.min(state.player.shield, dmg);
+      dmg = Math.max(0, dmg - absorbed);
+      state.player.shield -= absorbed;
+      if (absorbed > 0) {
+        shieldMsg = ` (shield -${absorbed})`;
+        state.effects.push({ text: `🛡 −${absorbed}`, x: canvas.width * 0.25, y: canvas.height * 0.32, t: 1200, color: '#88ccff' });
+        spawnParticles(canvas.width * 0.22, canvas.height * 0.38, '#88ccff');
+      }
+    }
+    if (dmg > 0) {
+      state.player.hp = Math.max(0, state.player.hp - dmg);
+      const rageTag = move.rage ? ' 🔥' : '';
+      state.effects.push({ text: `${move.name}! −${dmg}${rageTag}`, x: canvas.width * 0.22, y: canvas.height * 0.42, t: 1600, color: move.rage ? '#ff4400' : '#ff8888' });
+      spawnParticles(canvas.width * 0.22, canvas.height * 0.45, move.rage ? '#ff4400' : '#ff6677');
+      if (window.appendBattleLog) window.appendBattleLog(`${move.name}: −${dmg} HP${shieldMsg}${move.rage ? ' [RAGE]' : ''}`);
+    } else if (shieldMsg) {
+      if (window.appendBattleLog) window.appendBattleLog(`${move.name}: BLOCKED by shield!${shieldMsg}`);
+    }
+    if (isRaged && !state.shownRageWarning) {
+      state.shownRageWarning = true;
+      state.effects.push({ text: '⚠ ENEMY ENRAGED!', x: canvas.width * 0.6, y: canvas.height * 0.20, t: 2000, color: '#ff4400' });
+      if (window.appendBattleLog) window.appendBattleLog('⚠ ENEMY ENRAGED! Damage +50%!');
+    }
+    if (window.renderBattleUI) window.renderBattleUI();
+    setTimeout(() => {
+      if (state) playAnim(state.chars.player, 'idle');
+      checkDuelEnd();
+      if (state && !state.gameOver) {
+        state.turn++;
+        tickCooldowns();
+        setTurnPhase('player');
+        if (window.appendBattleLog) window.appendBattleLog(`——— PLAYER TURN ${state.turn} ———`);
+      }
+    }, 750);
+  }, thinkDelay);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   VICTORY & DEFEAT HTML OVERLAYS
+═══════════════════════════════════════════════════════════ */
+function showVictoryOverlay() {
+  document.getElementById('duel-victory-overlay')?.remove();
+  const p   = state?.player || {};
+  const acc = p.totalAnswers > 0 ? Math.round((p.correctAnswers / p.totalAnswers) * 100) : 0;
+  const xpR = 150 + Math.floor((p.correctAnswers || 0) * 8);
+  const crR = 200 + Math.floor((p.totalDmgDealt  || 0) / 3);
+
+  const ov = document.createElement('div');
+  ov.id = 'duel-victory-overlay';
+  ov.innerHTML = `
+    <div class="dvo-scanlines"></div>
+    <div class="dvo-content">
+      <div class="dvo-badge">✓ MISSION COMPLETE</div>
+      <div class="dvo-title">SYSTEM<br><span>SECURED</span></div>
+      <div class="dvo-sub">Semua ancaman siber berhasil dilumpuhkan oleh CyberDetective</div>
+      <div class="dvo-rewards">
+        <div class="dvo-reward"><div class="dvo-r-val" id="dvo-xp-n">+0</div><div class="dvo-r-lbl">EXPERIENCE</div></div>
+        <div class="dvo-reward"><div class="dvo-r-val" id="dvo-cr-n">+0</div><div class="dvo-r-lbl">CREDITS</div></div>
+        <div class="dvo-reward dvo-accent"><div class="dvo-r-val">${acc}%</div><div class="dvo-r-lbl">ACCURACY</div></div>
+        <div class="dvo-reward"><div class="dvo-r-val">${state?.turn || 1}</div><div class="dvo-r-lbl">TURNS</div></div>
+      </div>
+      <div class="dvo-divider"></div>
+      <button class="dvo-continue-btn" onclick="window._duelVictoryContinue()">▶ CONTINUE MISSION</button>
+    </div>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('dvo-visible'));
+
+  const countUp = (id, val) => {
+    const el = document.getElementById(id); if (!el) return;
+    let v = 0; const step = Math.max(1, Math.ceil(val / 45));
+    const iv = setInterval(() => { v = Math.min(v + step, val); el.textContent = '+' + v; if (v >= val) clearInterval(iv); }, 30);
+  };
+  setTimeout(() => { countUp('dvo-xp-n', xpR); countUp('dvo-cr-n', crR); }, 700);
+
+  if (window.G?.player) {
+    window.G.player.xp      = (window.G.player.xp      || 0) + xpR;
+    window.G.player.credits = (window.G.player.credits  || 0) + crR;
+    if (window.savePlayer) window.savePlayer();
+    if (window.renderPlayerPanel) window.renderPlayerPanel();
+  }
+  window._duelVictoryContinue = () => {
+    ov.classList.remove('dvo-visible'); ov.classList.add('dvo-exit');
+    setTimeout(() => { ov.remove(); if (window.exitBattle) window.exitBattle(); stopDuel(); }, 450);
+  };
+}
+
+function showDefeatOverlay() {
+  document.getElementById('duel-defeat-overlay')?.remove();
+  const totalHp = 80 + 104 + 136;
+  const dealt   = state?.player?.totalDmgDealt || 0;
+  const pct     = Math.round(Math.min(100, (dealt / totalHp) * 100));
+  const tips    = [
+    '💡 Pasang FIREWALL untuk menyerap serangan musuh berikutnya!',
+    '💡 Gunakan INCIDENT RESP untuk pulihkan HP saat kritis!',
+    '💡 ISOLATE adalah serangan terkuat — pelajari skill tree!',
+    '💡 Setiap jawaban benar membuat musuh lemah. Fokus!',
+  ];
+  const tip = tips[Math.floor(Math.random() * tips.length)];
+
+  const ov = document.createElement('div');
+  ov.id = 'duel-defeat-overlay';
+  ov.innerHTML = `
+    <div class="ddo-static"></div>
+    <div class="ddo-content">
+      <div class="ddo-badge">✗ MISSION FAILED</div>
+      <div class="ddo-title">SYSTEM<br><span>BREACH</span></div>
+      <div class="ddo-sub">Pertahanan siber telah ditembus oleh peretas</div>
+      <div class="ddo-progress">
+        <div class="ddo-prog-header">
+          <span class="ddo-prog-label">PROGRESS MADE</span>
+          <span class="ddo-prog-pct">${pct}%</span>
+        </div>
+        <div class="ddo-prog-track"><div class="ddo-prog-fill" id="ddo-prog-fill" style="width:0%"></div></div>
+        <div class="ddo-prog-sub">${dealt} / ${totalHp} damage dealt</div>
+      </div>
+      <div class="ddo-tip">${tip}</div>
+      <div class="ddo-actions">
+        <button class="ddo-btn-retry" onclick="window._duelRetry()">↺ TRY AGAIN</button>
+        <button class="ddo-btn-exit"  onclick="window._duelDefeatExit()">✕ EXIT</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('ddo-visible'));
+  setTimeout(() => { const f = document.getElementById('ddo-prog-fill'); if (f) f.style.width = `${pct}%`; }, 700);
+
+  window._duelRetry = () => {
+    ov.remove(); stopDuel();
+    setTimeout(() => { if (window.startDuel) window.startDuel(); }, 120);
+  };
+  window._duelDefeatExit = () => {
+    ov.classList.remove('ddo-visible'); ov.classList.add('ddo-exit');
+    setTimeout(() => { ov.remove(); if (window.exitBattle) window.exitBattle(); stopDuel(); }, 450);
+  };
 }
 
 function showQuestionModal(q, cb) {
