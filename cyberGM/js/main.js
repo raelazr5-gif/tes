@@ -1652,6 +1652,10 @@ function renderBattleSkills() {
     </div>
   `;
   }).join('');
+  // Sync duel skill button states with skill tree
+  if (G.battle?.duel && window.updateDuelSkillButtons) {
+    window.updateDuelSkillButtons(G.player);
+  }
 }
 
 function renderBattleLog() {
@@ -2664,6 +2668,26 @@ document.addEventListener('DOMContentLoaded', () => {
   // NPC visit tracking from worldMap
   window.addEventListener('cyberguard:npc-visited', e => {
     markNpcVisited(e.detail.npcId);
+  });
+  // NPC E-key interaction from worldMap — open quest dialog
+  window.addEventListener('cyberguard:npc-interact', e => {
+    const npcId = e.detail?.npcId;
+    const qnpc = QUEST_NPCS.find(n => n.id === npcId);
+    if (!qnpc) return;
+    const modal = document.getElementById('npc-modal');
+    if (!modal) return;
+    const ava  = document.getElementById('npc-avatar-display');
+    const name = document.getElementById('npc-name-display');
+    const role = document.getElementById('npc-role-display');
+    const dlg  = document.getElementById('npc-dialog-text');
+    const hint = document.getElementById('npc-quest-hint');
+    if (ava)  ava.textContent  = qnpc.emoji;
+    if (name) { name.textContent = qnpc.name; name.style.color = qnpc.color; }
+    if (role) role.textContent = qnpc.zoneLabel.toUpperCase() + ' GUARDIAN';
+    if (dlg)  dlg.textContent  = qnpc.dialog;
+    if (hint) hint.textContent = `📋 QUEST: Selesaikan ${qnpc.zoneLabel} — Reward: ${qnpc.reward}`;
+    modal.classList.add('show');
+    markNpcVisited(npcId);
   });
   localStorage.removeItem('cyberguard-session');
   addAvaHubMsg('Halo! Saya AVA, asisten virtual CyberGuard. Tanyakan apapun tentang ancaman siber kepada saya!');

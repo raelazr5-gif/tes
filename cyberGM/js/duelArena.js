@@ -701,6 +701,7 @@ function handleDuelKey(key, isDown) {
 
 // Skill definitions
 const SKILL_DATA = {
+  atk:      { label: 'Basic Strike',  dmg: 12, heal: 0,  cDmg: 7,  color: '#ff6633' },
   scan:     { label: 'Scan Email',    dmg: 18, heal: 0,  cDmg: 12, color: '#00d8ff' },
   analyze:  { label: 'Analyze',       dmg: 26, heal: 0,  cDmg: 16, color: '#6699ff' },
   sandbox:  { label: 'Sandbox',       dmg: 38, heal: 0,  cDmg: 20, color: '#ffaa44' },
@@ -721,6 +722,7 @@ function performDuelSkill(skillId) {
       const correct = (ans === 'yes') === q.ok;
       if (q.insight) showInsightToast(q.insight, correct);
 
+      triggerArenaEffect('attack');
       if (correct) {
         playAnim(enemyChar, 'hit');
         if (sk.heal > 0) {
@@ -729,6 +731,7 @@ function performDuelSkill(skillId) {
           state.player.hp = Math.min(state.player.maxHp || 100, state.player.hp + sk.heal);
           state.effects.push({ text: `+${healed} HP`, x: canvas.width * 0.22, y: canvas.height * 0.42, t: 1400, color: '#00ee88' });
           spawnParticles(canvas.width * 0.22, canvas.height * 0.45, '#00ee88');
+          triggerArenaEffect('hit-enemy');
           if (window.appendBattleLog) window.appendBattleLog(`✓ Benar! ${sk.label} pulihkan +${healed} HP.`);
         } else {
           const isCrit = skillId === 'isolate';
@@ -736,6 +739,7 @@ function performDuelSkill(skillId) {
           state.battle.enemyHp = Math.max(0, state.battle.enemyHp - sk.dmg);
           state.effects.push({ text: dmgText, x: canvas.width * 0.75, y: canvas.height * 0.40, t: 1600, color: sk.color });
           spawnParticles(canvas.width * 0.75, canvas.height * 0.45, sk.color);
+          triggerArenaEffect('hit-enemy');
           if (window.appendBattleLog) window.appendBattleLog(`✓ Benar! ${sk.label}${isCrit ? ' — CRITICAL HIT' : ''} mengena ${sk.dmg} HP.`);
         }
       } else {
@@ -743,6 +747,7 @@ function performDuelSkill(skillId) {
         state.player.hp = Math.max(0, state.player.hp - sk.cDmg);
         state.effects.push({ text: `−${sk.cDmg} HP`, x: canvas.width * 0.22, y: canvas.height * 0.42, t: 1400, color: '#ff8888' });
         spawnParticles(canvas.width * 0.22, canvas.height * 0.45, '#ff6677');
+        triggerArenaEffect('hit-player');
         if (window.appendBattleLog) window.appendBattleLog(`✗ Salah! Musuh counter −${sk.cDmg} HP.`);
       }
       setTimeout(() => { playAnim(playerChar, 'idle'); playAnim(enemyChar, 'idle'); }, 600);
@@ -750,6 +755,89 @@ function performDuelSkill(skillId) {
       checkDuelEnd();
     });
   }, 380);
+}
+
+function triggerArenaEffect(type) {
+  const frame = document.querySelector('.battle-stage-frame');
+  if (frame) {
+    const shakeClass = (type === 'hit-player') ? 'arena-shake-heavy' : 'arena-shake-light';
+    frame.classList.add(shakeClass);
+    setTimeout(() => frame.classList.remove(shakeClass), 500);
+    // Position relative so overlay works
+    if (getComputedStyle(frame).position === 'static') frame.style.position = 'relative';
+  }
+  // Hit flash overlay
+  let flash = document.getElementById('duel-hit-flash');
+  if (!flash && frame) {
+    flash = document.createElement('div');
+    flash.id = 'duel-hit-flash';
+    frame.appendChild(flash);
+  }
+  if (flash) {
+    flash.style.background =
+      type === 'hit-player' ? 'rgba(255,30,50,0.38)' :
+      type === 'hit-enemy'  ? 'rgba(0,255,200,0.22)' :
+                              'rgba(255,160,0,0.18)';
+    flash.style.opacity = '1';
+    setTimeout(() => { flash.style.opacity = '0'; }, 160);
+  }
+}
+
+function performBasicAtk() {
+  if (!state || state.gameOver || state.roundClearing) return;
+  const sk = SKILL_DATA.atk;
+  const player = window.G?.player;
+  const boosted = player?.learnedSkills?.includes('a3');
+  const dmg = boosted ? Math.round(sk.dmg * 1.35) : sk.dmg;
+  const q = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
+  const playerChar = state.chars.player;
+  const enemyChar  = state.chars.enemy;
+  playAnim(playerChar, 'attack');
+  triggerArenaEffect('attack');
+  setTimeout(() => {
+    showQuestionModal(q, (ans) => {
+      const correct = (ans === 'yes') === q.ok;
+      if (q.insight) showInsightToast(q.insight, correct);
+      if (correct) {
+        playAnim(enemyChar, 'hit');
+        state.battle.enemyHp = Math.max(0, state.battle.enemyHp - dmg);
+        state.effects.push({ text: `−${dmg} HP`, x: canvas.width * 0.75, y: canvas.height * 0.40, t: 1400, color: sk.color });
+        spawnParticles(canvas.width * 0.75, canvas.height * 0.45, sk.color);
+        triggerArenaEffect('hit-enemy');
+        if (window.appendBattleLog) window.appendBattleLog(`⚔ STRIKE! Basic Attack mengena ${dmg} HP${boosted ? ' (boosted!)' : ''}.`);
+      } else {
+        playAnim(playerChar, 'hit');
+        state.player.hp = Math.max(0, state.player.hp - sk.cDmg);
+        state.effects.push({ text: `−${sk.cDmg} HP`, x: canvas.width * 0.22, y: canvas.height * 0.42, t: 1400, color: '#ff8888' });
+        spawnParticles(canvas.width * 0.22, canvas.height * 0.45, '#ff6677');
+        triggerArenaEffect('hit-player');
+        if (window.appendBattleLog) window.appendBattleLog(`✗ Miss! Counter attack −${sk.cDmg} HP.`);
+      }
+      setTimeout(() => { playAnim(playerChar, 'idle'); playAnim(enemyChar, 'idle'); }, 600);
+      if (window.renderBattleUI) window.renderBattleUI();
+      checkDuelEnd();
+    });
+  }, 300);
+}
+
+function updateDuelSkillButtons(player) {
+  const learned = player?.learnedSkills || [];
+  // Skills locked behind skill-tree nodes
+  const requirements = { sandbox: 'a1', incident: 'd1', isolate: 'h3' };
+  // Skills boosted by skill-tree nodes
+  const boosts = { scan: 'h1', analyze: 'd2', atk: 'a3' };
+  Object.entries(requirements).forEach(([skillId, req]) => {
+    const btn = document.querySelector(`.dsk-${skillId}`);
+    if (!btn) return;
+    const has = learned.includes(req);
+    btn.disabled = !has;
+    btn.classList.toggle('dsk-locked', !has);
+  });
+  Object.entries(boosts).forEach(([skillId, boost]) => {
+    const btn = document.querySelector(`.dsk-${skillId}`);
+    if (!btn) return;
+    btn.classList.toggle('dsk-boosted', learned.includes(boost));
+  });
 }
 
 function spawnParticles(x,y,color){
@@ -1231,8 +1319,11 @@ function showNpcQuestIntro(onAccept) {
 window.startDuel = startDuel;
 window.stopDuel = stopDuel;
 window.performDuelSkill = performDuelSkill;
+window.performBasicAtk  = performBasicAtk;
+window.triggerArenaEffect = triggerArenaEffect;
+window.updateDuelSkillButtons = updateDuelSkillButtons;
 window.duelMove         = duelMove;
 window.handleDuelKey    = handleDuelKey;
 window.showNpcQuestIntro = showNpcQuestIntro;
 
-export { startDuel, stopDuel, performDuelSkill, duelMove, handleDuelKey, showNpcQuestIntro };
+export { startDuel, stopDuel, performDuelSkill, performBasicAtk, triggerArenaEffect, updateDuelSkillButtons, duelMove, handleDuelKey, showNpcQuestIntro };

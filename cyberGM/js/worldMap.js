@@ -1500,6 +1500,14 @@ function drawNpcDialog(ctx, px, py, npc, canvasW) {
   lines.forEach((line, i) => {
     ctx.fillText(line, bx + pad, by + pad + 13 + i * lh);
   });
+  // [ E ] TALK prompt at bottom of bubble
+  ctx.font = 'bold 9px "Orbitron", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  ctx.fillRoundRect?.(bx + bw/2 - 32, by + bh - 16, 64, 14, 3);
+  ctx.fillStyle = npc.color;
+  ctx.fillText('[ E ] TALK', bx + bw/2, by + bh - 14);
   // Tail pointer
   ctx.fillStyle = 'rgba(4,10,28,0.95)';
   ctx.beginPath();
@@ -1937,6 +1945,12 @@ class WorldMap {
       this._keys[e.code] = true;
       const navKeys = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
       if (navKeys.includes(e.key)) e.preventDefault();
+      // E key — interact with nearby NPC
+      if (e.code === 'KeyE' && this._activeNpcDialog) {
+        window.dispatchEvent(new CustomEvent('cyberguard:npc-interact', {
+          detail: { npcId: this._activeNpcDialog.id }
+        }));
+      }
     };
     this._onKeyUp = e => { delete this._keys[e.code]; };
     window.addEventListener('keydown', this._onKeyDown);
