@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
 import { cyberguardApiPlugin } from './server/viteApiPlugin.js'
 
 export default defineConfig({
@@ -8,5 +9,5 @@ export default defineConfig({
     host: '0.0.0.0',
     allowedHosts: true,
   },
-  plugins: [cyberguardApiPlugin()],
+  plugins: [react(), cyberguardApiPlugin()],
 })

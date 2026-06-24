@@ -1,83 +1,76 @@
-import { supabase } from '../lib/supabaseClient'
+const STORAGE_KEY = 'cyberguard_user'
+
+function getStoredUser() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+function storeUser(user: any) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(user))
+}
+
+function clearUser() {
+  localStorage.removeItem(STORAGE_KEY)
+}
+
+const listeners: Array<(event: string, session: any) => void> = []
 
 export const authService = {
-  // Sign up dengan email dan password
-  async signUp(email: string, password: string, username: string, fullname?: string) {
-    try {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            username,
-            fullname,
-          },
-        },
-      })
-      
-      if (error) throw error
-      return { data, error: null }
-    } catch (error) {
-      return { data: null, error }
+  async signUp(email: string, _password: string, username: string, fullname?: string) {
+    const user = {
+      id: crypto.randomUUID(),
+      email,
+      user_metadata: { username, fullname },
+      created_at: new Date().toISOString(),
     }
+    storeUser(user)
+    const session = { user }
+    listeners.forEach((cb) => cb('SIGNED_UP', session))
+    return { data: { user, session }, error: null }
   },
 
-  // Login dengan email dan password
-  async signIn(email: string, password: string) {
-    try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
-      
-      if (error) throw error
-      return { data, error: null }
-    } catch (error) {
-      return { data: null, error }
+  async signIn(email: string, _password: string) {
+    const stored = getStoredUser()
+    if (stored && stored.email === email) {
+      const session = { user: stored }
+      listeners.forEach((cb) => cb('SIGNED_IN', session))
+      return { data: { user: stored, session }, error: null }
     }
+    return { data: null, error: { message: 'Invalid credentials' } }
   },
 
-  // Logout
   async signOut() {
-    try {
-      const { error } = await supabase.auth.signOut()
-      if (error) throw error
-      return { error: null }
-    } catch (error) {
-      return { error }
-    }
+    clearUser()
+    listeners.forEach((cb) => cb('SIGNED_OUT', null))
+    return { error: null }
   },
 
-  // Get current user
   async getCurrentUser() {
-    try {
-      const { data, error } = await supabase.auth.getUser()
-      if (error) throw error
-      return { data, error: null }
-    } catch (error) {
-      return { data: null, error }
-    }
+    const user = getStoredUser()
+    return { data: { user }, error: null }
   },
 
-  // Listen untuk perubahan auth state
   onAuthStateChange(callback: (event: string, session: any) => void) {
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      callback(event, session)
-    })
-    return data
+    listeners.push(callback)
+    const user = getStoredUser()
+    if (user) {
+      setTimeout(() => callback('INITIAL_SESSION', { user }), 0)
+    }
+    return {
+      subscription: {
+        unsubscribe() {
+          const idx = listeners.indexOf(callback)
+          if (idx !== -1) listeners.splice(idx, 1)
+        },
+      },
+    }
   },
 
-  // Reset password
-  async resetPassword(email: string) {
-    try {
-      const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
-      })
-      
-      if (error) throw error
-      return { data, error: null }
-    } catch (error) {
-      return { data: null, error }
-    }
+  async resetPassword(_email: string) {
+    return { data: null, error: { message: 'Password reset not available in local mode' } }
   },
 }
