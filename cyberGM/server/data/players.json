@@ -525,10 +525,22 @@
     "completedMissions": [],
     "unlockedAchievements": [],
     "streak": 0,
-    "questLog": [],
+    "questLog": [
+      {
+        "npcId": "detective",
+        "visitedAt": 1782390376648,
+        "zoneCompleted": false
+      },
+      {
+        "npcId": "commander",
+        "visitedAt": 1782390401948,
+        "zoneCompleted": false
+      }
+    ],
     "questMasterRewarded": false,
     "caseFiles": {},
     "newClues": [],
+    "battleHistory": [],
     "researchData": {
       "totalSessions": 0,
       "missionsCompleted": 0,

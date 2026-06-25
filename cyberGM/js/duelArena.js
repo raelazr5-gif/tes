@@ -1388,6 +1388,23 @@ function drawComputerRoom(w, h, time) {
   ctx.fillStyle = reflG;
   ctx.fillRect(0, floorY, w, 28*dp);
 
+  // ── Doors (back wall, left & right of center monitors) ────────
+  drawArenaDoor(w * 0.145, h * 0.20, w * 0.065, floorY - h * 0.20, dp, time, 'left');
+  drawArenaDoor(w * 0.79,  h * 0.20, w * 0.065, floorY - h * 0.20, dp, time, 'right');
+
+  // ── Foreground furniture & broken electronics ─────────────────
+  // Left side: broken chair + smashed monitor on floor
+  drawBrokenChair(w * 0.06, floorY, dp);
+  drawFloorMonitor(w * 0.11, floorY, dp, time);
+  // Right side: broken CRT TV + debris pile
+  drawBrokenTV(w * 0.83, floorY, dp, time);
+  drawDebrisPile(w * 0.89, floorY, dp, time);
+  // Center-left: toppled desk with broken computer
+  drawBrokenDesk(w * 0.17, floorY, dp, time);
+  // Center-right: broken chair + sparking console
+  drawBrokenChair(w * 0.77, floorY, dp);
+  drawSparkingConsole(w * 0.73, floorY, dp, time);
+
   // ── Floating Binary / Hex Data Fragments ─────────────────────
   for (let i = 0; i < 7; i++) {
     const prog = ((time / 9000 + i / 7) % 1);
@@ -1405,6 +1422,343 @@ function drawComputerRoom(w, h, time) {
     ctx.fillStyle = 'rgba(0,0,0,0.05)';
     ctx.fillRect(0, sl, w, 2);
   }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ARENA PROPS
+═══════════════════════════════════════════════════════════ */
+
+// ── Metal cyber door ────────────────────────────────────────────
+function drawArenaDoor(x, y, dw, dh, dp, time, side) {
+  const isOpen = false; // always closed — atmospheric
+  // Door frame
+  ctx.fillStyle = '#050d1a';
+  ctx.fillRect(x - 3*dp, y - 3*dp, dw + 6*dp, dh + 6*dp);
+  ctx.strokeStyle = 'rgba(0,140,240,0.55)';
+  ctx.lineWidth = 2 * dp;
+  ctx.strokeRect(x - 3*dp, y - 3*dp, dw + 6*dp, dh + 6*dp);
+
+  // Door body — dark metal panels
+  ctx.fillStyle = '#07101e';
+  ctx.fillRect(x, y, dw, dh);
+
+  // Horizontal panel splits (2 panels)
+  const mid = y + dh * 0.5;
+  ctx.fillStyle = 'rgba(0,60,120,0.5)';
+  ctx.fillRect(x, mid - dp, dw, 2*dp);
+
+  // Vertical center seam
+  ctx.fillStyle = 'rgba(0,80,160,0.4)';
+  ctx.fillRect(x + dw*0.5 - dp, y, 2*dp, dh);
+
+  // Panel bevel lines (top panel)
+  ctx.strokeStyle = 'rgba(0,100,200,0.20)';
+  ctx.lineWidth = 1;
+  [[4,4,dw-8,dh*0.5-8],[4,dh*0.5+4,dw-8,dh*0.5-8]].forEach(([ox,oy,ow,oh]) => {
+    ctx.strokeRect(x+ox*dp, y+oy*dp, ow*dp, oh*dp);
+  });
+
+  // Door handle (right side if left door, left side if right door)
+  const hx = side === 'left' ? x + dw * 0.75 : x + dw * 0.25;
+  const hy = y + dh * 0.5;
+  ctx.fillStyle = 'rgba(0,180,255,0.7)';
+  ctx.fillRect(hx - 2*dp, hy - 6*dp, 4*dp, 12*dp);
+  ctx.fillRect(hx - 4*dp, hy - 2*dp, 8*dp, 4*dp);
+
+  // Door warning light strip (top, animated)
+  const pulse = 0.5 + 0.5 * Math.abs(Math.sin(time / 700));
+  ctx.fillStyle = `rgba(255,60,30,${0.6 * pulse})`;
+  ctx.fillRect(x, y, dw, 3*dp);
+  // Side light strips
+  ctx.fillStyle = `rgba(0,180,255,${0.18 + 0.1 * pulse})`;
+  ctx.fillRect(x,          y + 8*dp, 2*dp, dh - 16*dp);
+  ctx.fillRect(x + dw - 2*dp, y + 8*dp, 2*dp, dh - 16*dp);
+
+  // Keypad panel (small box, side)
+  const kpx = side === 'left' ? x + dw + 4*dp : x - 14*dp;
+  const kpy = y + dh * 0.38;
+  ctx.fillStyle = '#060d1c';
+  ctx.fillRect(kpx, kpy, 10*dp, 14*dp);
+  ctx.strokeStyle = 'rgba(0,160,255,0.4)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(kpx, kpy, 10*dp, 14*dp);
+  // Keypad buttons (3×3 grid of tiny squares)
+  const kpCols = [0,3,6].map(c => c * dp + kpx + 1*dp);
+  const kpRows = [0,4,8].map(r => r * dp + kpy + 1*dp);
+  kpCols.forEach(kx2 => kpRows.forEach(ky2 => {
+    const lit = Math.random() < 0.25;
+    ctx.fillStyle = lit ? `rgba(0,220,255,${0.7+0.3*pulse})` : 'rgba(0,60,120,0.5)';
+    ctx.fillRect(kx2, ky2, 2*dp, 2*dp);
+  }));
+
+  // Label above door
+  ctx.textAlign = 'center';
+  ctx.font = `bold ${6*dp}px Orbitron, monospace`;
+  ctx.fillStyle = 'rgba(0,180,255,0.45)';
+  ctx.fillText(side === 'left' ? 'EXIT A' : 'EXIT B', x + dw/2, y - 7*dp);
+}
+
+// ── Broken office chair (toppled) ──────────────────────────────
+function drawBrokenChair(x, y, dp) {
+  // Base (on floor, tilted)
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.32);
+  // Seat
+  ctx.fillStyle = '#1a2230';
+  ctx.fillRect(-18*dp, -12*dp, 36*dp, 10*dp);
+  ctx.strokeStyle = 'rgba(60,100,160,0.4)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(-18*dp, -12*dp, 36*dp, 10*dp);
+  // Backrest (snapped, angled off)
+  ctx.fillStyle = '#141c28';
+  ctx.fillRect(-14*dp, -28*dp, 8*dp, 18*dp);
+  // Broken backrest piece on floor
+  ctx.fillStyle = '#0f1622';
+  ctx.fillRect(4*dp, -6*dp, 8*dp, 22*dp);
+  // Chair leg stubs
+  ctx.fillStyle = '#0c1220';
+  ctx.fillRect(-16*dp, -2*dp,  4*dp, 14*dp);
+  ctx.fillRect( 12*dp, -2*dp,  4*dp, 14*dp);
+  ctx.fillRect(  0*dp, -2*dp,  4*dp, 10*dp);
+  // Torn seat foam patch
+  ctx.fillStyle = 'rgba(80,50,30,0.5)';
+  ctx.fillRect(-10*dp, -12*dp, 14*dp, 6*dp);
+  ctx.restore();
+}
+
+// ── Broken floor monitor (screen face-down) ────────────────────
+function drawFloorMonitor(x, y, dp, time) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(0.18);
+  // Monitor body
+  ctx.fillStyle = '#080e1a';
+  ctx.fillRect(-20*dp, -10*dp, 40*dp, 28*dp);
+  ctx.strokeStyle = 'rgba(0,100,180,0.35)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(-20*dp, -10*dp, 40*dp, 28*dp);
+  // Cracked screen (face-up, cracks)
+  ctx.fillStyle = '#040810';
+  ctx.fillRect(-17*dp, -7*dp, 34*dp, 20*dp);
+  // Crack lines
+  ctx.strokeStyle = 'rgba(150,200,255,0.4)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-10*dp, -7*dp); ctx.lineTo(5*dp, 8*dp); ctx.lineTo(14*dp, 2*dp);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(5*dp, 8*dp); ctx.lineTo(-2*dp, 13*dp);
+  ctx.stroke();
+  // Faint glow from cracked screen
+  const gl = 0.04 + 0.03 * Math.sin(time / 900);
+  ctx.fillStyle = `rgba(0,180,255,${gl})`;
+  ctx.fillRect(-17*dp, -7*dp, 34*dp, 20*dp);
+  // Stand broken off, lying separate
+  ctx.fillStyle = '#0a1020';
+  ctx.fillRect(22*dp, 4*dp, 10*dp, 6*dp);
+  ctx.fillRect(26*dp, 10*dp, 6*dp, 10*dp);
+  ctx.restore();
+}
+
+// ── Broken CRT television ──────────────────────────────────────
+function drawBrokenTV(x, y, dp, time) {
+  ctx.save();
+  ctx.translate(x, y);
+  // Cabinet body (large boxy CRT)
+  ctx.fillStyle = '#0d1220';
+  ctx.fillRect(-28*dp, -42*dp, 56*dp, 44*dp);
+  ctx.strokeStyle = 'rgba(80,100,140,0.5)';
+  ctx.lineWidth = 2*dp;
+  ctx.strokeRect(-28*dp, -42*dp, 56*dp, 44*dp);
+  // Screen bezel
+  ctx.fillStyle = '#06080f';
+  ctx.fillRect(-22*dp, -38*dp, 44*dp, 32*dp);
+  // Cracked screen — shattered pattern
+  ctx.fillStyle = '#030507';
+  ctx.fillRect(-20*dp, -36*dp, 40*dp, 28*dp);
+  // Crack lines from impact point
+  ctx.strokeStyle = 'rgba(200,220,255,0.35)';
+  ctx.lineWidth = 1;
+  const cracks = [
+    [[-4,-20],[8,0]], [[-4,-20],[-16,-8]], [[-4,-20],[4,-36]],
+    [[-4,-20],[-20,-30]], [[8,0],[18,-8]], [[8,0],[10,10]],
+  ];
+  cracks.forEach(([[x1,y1],[x2,y2]]) => {
+    ctx.beginPath();
+    ctx.moveTo(x1*dp, y1*dp); ctx.lineTo(x2*dp, y2*dp);
+    ctx.stroke();
+  });
+  // Static flicker on broken screen
+  const flicker = ((time % 400) < 120) ? 0.06 : 0.02;
+  ctx.fillStyle = `rgba(180,180,200,${flicker})`;
+  ctx.fillRect(-20*dp, -36*dp, 40*dp, 28*dp);
+  // Occasional spark from screen
+  if ((time % 1100) < 80) {
+    const sx = -10*dp + Math.random() * 20*dp;
+    const sy = -30*dp + Math.random() * 20*dp;
+    ctx.fillStyle = 'rgba(255,220,60,0.9)';
+    ctx.fillRect(sx, sy, 2*dp, 2*dp);
+    ctx.fillStyle = 'rgba(255,180,20,0.5)';
+    ctx.fillRect(sx-2*dp, sy-2*dp, 6*dp, 6*dp);
+  }
+  // Speaker grille (right side)
+  ctx.fillStyle = 'rgba(20,30,50,0.8)';
+  ctx.fillRect(18*dp, -32*dp, 8*dp, 20*dp);
+  for (let si = 0; si < 5; si++) {
+    ctx.fillStyle = 'rgba(0,40,80,0.6)';
+    ctx.fillRect(19*dp, -30*dp + si * 4*dp, 6*dp, 2*dp);
+  }
+  // Knob / dials
+  ctx.fillStyle = '#0a1018';
+  ctx.fillRect(-26*dp, -16*dp, 5*dp, 5*dp);
+  ctx.fillRect(-26*dp, -9*dp,  5*dp, 5*dp);
+  // Stand / base (on floor)
+  ctx.fillStyle = '#0a1020';
+  ctx.fillRect(-18*dp, 2*dp, 36*dp, 6*dp);
+  ctx.restore();
+}
+
+// ── Broken desk with toppled computer ─────────────────────────
+function drawBrokenDesk(x, y, dp, time) {
+  ctx.save();
+  ctx.translate(x, y);
+  // Desk surface (tilted slightly)
+  ctx.save(); ctx.rotate(-0.08);
+  ctx.fillStyle = '#0e1828';
+  ctx.fillRect(-32*dp, -22*dp, 64*dp, 10*dp);
+  ctx.strokeStyle = 'rgba(40,80,140,0.35)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(-32*dp, -22*dp, 64*dp, 10*dp);
+  ctx.restore();
+  // Desk leg (only one left standing)
+  ctx.fillStyle = '#0a1020';
+  ctx.fillRect(-30*dp, -12*dp, 6*dp, 14*dp);
+  // Toppled tower PC on desk surface
+  ctx.save(); ctx.translate(-18*dp, -36*dp); ctx.rotate(0.25);
+  ctx.fillStyle = '#09111e';
+  ctx.fillRect(0, 0, 12*dp, 20*dp);
+  ctx.strokeStyle = 'rgba(0,80,160,0.4)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0, 0, 12*dp, 20*dp);
+  // Drive bay slots
+  ctx.fillStyle = 'rgba(0,40,90,0.6)';
+  ctx.fillRect(1*dp, 3*dp, 10*dp, 3*dp);
+  ctx.fillRect(1*dp, 8*dp, 10*dp, 3*dp);
+  // Power LED (occasionally blinking, dying battery)
+  const dying = (time % 2400) < 200 || ((time % 2400) > 300 && (time % 2400) < 360);
+  ctx.fillStyle = `rgba(255,100,0,${dying ? 0.8 : 0.06})`;
+  ctx.fillRect(2*dp, 14*dp, 3*dp, 2*dp);
+  ctx.restore();
+  // Spilled cables on floor
+  ctx.strokeStyle = 'rgba(0,160,255,0.35)';
+  ctx.lineWidth = 2*dp;
+  ctx.beginPath();
+  ctx.moveTo(-20*dp, -8*dp); ctx.bezierCurveTo(-10*dp,4*dp, 10*dp,0, 24*dp,8*dp);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,120,0,0.3)';
+  ctx.beginPath();
+  ctx.moveTo(-15*dp, -6*dp); ctx.bezierCurveTo(0,8*dp, 14*dp,2*dp, 28*dp,10*dp);
+  ctx.stroke();
+  // Keyboard on floor
+  ctx.save(); ctx.translate(8*dp, -2*dp); ctx.rotate(-0.2);
+  ctx.fillStyle = '#08101c';
+  ctx.fillRect(0, 0, 20*dp, 8*dp);
+  ctx.strokeStyle = 'rgba(0,60,120,0.4)'; ctx.lineWidth=1;
+  ctx.strokeRect(0, 0, 20*dp, 8*dp);
+  for (let ki=0; ki<4; ki++) for (let kj=0; kj<8; kj++) {
+    ctx.fillStyle = 'rgba(0,50,100,0.5)';
+    ctx.fillRect(1*dp + kj*2.2*dp, 1*dp + ki*1.6*dp, 1.8*dp, 1.4*dp);
+  }
+  ctx.restore();
+  ctx.restore();
+}
+
+// ── Electronics debris pile ────────────────────────────────────
+function drawDebrisPile(x, y, dp, time) {
+  ctx.save();
+  ctx.translate(x, y);
+  // Scattered circuit boards (flat rectangles)
+  [[0,0,18,10,0.05],[10,-6,14,8,0.12],[-8,-3,12,8,-0.18],[-2,6,16,9,0.08]].forEach(([px,py,pw,ph,rot]) => {
+    ctx.save(); ctx.translate(px*dp,py*dp); ctx.rotate(rot);
+    ctx.fillStyle = '#061410';
+    ctx.fillRect(0, 0, pw*dp, ph*dp);
+    ctx.strokeStyle='rgba(0,140,80,0.35)';ctx.lineWidth=1;
+    ctx.strokeRect(0, 0, pw*dp, ph*dp);
+    // chip on board
+    ctx.fillStyle='rgba(0,80,40,0.5)';
+    ctx.fillRect(3*dp,2*dp, 5*dp,4*dp);
+    ctx.restore();
+  });
+  // Broken hard drive
+  ctx.fillStyle='#08101a';
+  ctx.fillRect(-6*dp,-14*dp,16*dp,12*dp);
+  ctx.strokeStyle='rgba(60,80,140,0.4)';ctx.lineWidth=1;
+  ctx.strokeRect(-6*dp,-14*dp,16*dp,12*dp);
+  // platter ring
+  ctx.strokeStyle='rgba(100,120,160,0.25)';
+  ctx.beginPath();ctx.arc(2*dp,-8*dp,4*dp,0,Math.PI*2);ctx.stroke();
+  // Broken fan grille
+  ctx.fillStyle='rgba(0,30,60,0.4)';
+  ctx.fillRect(14*dp,-10*dp,14*dp,14*dp);
+  for(let fi=0;fi<3;fi++){
+    ctx.strokeStyle='rgba(0,60,120,0.35)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(15*dp,(-8+fi*4)*dp);ctx.lineTo(27*dp,(-8+fi*4)*dp);ctx.stroke();
+  }
+  // Occasional small spark from debris
+  if ((time % 800) < 60) {
+    ctx.fillStyle = 'rgba(255,200,40,0.85)';
+    ctx.fillRect(-2*dp, -18*dp, 2*dp, 2*dp);
+    ctx.fillStyle = 'rgba(255,240,120,0.4)';
+    ctx.fillRect(-4*dp, -22*dp, 5*dp, 5*dp);
+  }
+  ctx.restore();
+}
+
+// ── Sparking wall console (blown circuit) ──────────────────────
+function drawSparkingConsole(x, y, dp, time) {
+  ctx.save();
+  ctx.translate(x, y);
+  // Console box (wall-mounted, fallen)
+  ctx.save(); ctx.rotate(-0.15);
+  ctx.fillStyle = '#080f1c';
+  ctx.fillRect(-16*dp, -40*dp, 32*dp, 36*dp);
+  ctx.strokeStyle = 'rgba(0,100,200,0.45)';
+  ctx.lineWidth = 2*dp;
+  ctx.strokeRect(-16*dp, -40*dp, 32*dp, 36*dp);
+  // Display panel (dead/glitchy)
+  ctx.fillStyle = '#030609';
+  ctx.fillRect(-12*dp, -37*dp, 24*dp, 16*dp);
+  // Glitch lines on dead display
+  if ((time % 500) < 80) {
+    ctx.fillStyle = 'rgba(0,200,255,0.12)';
+    ctx.fillRect(-12*dp, -37*dp + Math.random()*16*dp, 24*dp, 2*dp);
+  }
+  // Toggle switches (some broken off)
+  for (let si=0; si<4; si++) {
+    ctx.fillStyle = si < 2 ? '#0a1828' : 'rgba(0,50,100,0.3)';
+    ctx.fillRect(-11*dp + si*7*dp, -18*dp, 4*dp, 8*dp);
+  }
+  ctx.restore();
+  // Sparks shooting from bottom
+  const sparkPhase = time % 600;
+  if (sparkPhase < 200) {
+    const seeds = [1,3,5];
+    seeds.forEach(sd => {
+      const a = (sparkPhase / 200);
+      const sx2 = (sd - 3) * 6*dp;
+      const sy2 = -4*dp - a * 18*dp;
+      const a2  = 1 - a;
+      ctx.fillStyle = `rgba(255,200,40,${a2 * 0.9})`;
+      ctx.fillRect(sx2, sy2, 2*dp, 2*dp);
+      ctx.fillStyle = `rgba(255,120,20,${a2 * 0.4})`;
+      ctx.fillRect(sx2 - 2*dp, sy2 - 2*dp, 6*dp, 6*dp);
+    });
+  }
+  // Burn marks on floor
+  ctx.fillStyle = 'rgba(40,20,10,0.4)';
+  ctx.fillRect(-10*dp, -2*dp, 20*dp, 4*dp);
+  ctx.restore();
 }
 
 function drawServerRack(rx, ry, rw, rh, dp, time, idx) {
