@@ -1425,3 +1425,107 @@
   background: rgba(100,100,120,0.22);
 }
 .ddo-btn-retry:active, .ddo-btn-exit:active { transform: scale(0.97); }
+
+/* ══════════════════════════════════════════════════════════════
+   BATTLE HISTORY PANEL  .bh-*
+══════════════════════════════════════════════════════════════ */
+.bh-section {
+  margin-top: 16px;
+  border: 1px solid rgba(0,255,240,0.14);
+  background: rgba(0,8,22,0.6);
+  padding: 0;
+  overflow: hidden;
+}
+.bh-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: rgba(0,255,240,0.06);
+  border-bottom: 1px solid rgba(0,255,240,0.12);
+}
+.bh-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #00d8ff;
+}
+.bh-meta {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: rgba(140,200,220,0.5);
+  letter-spacing: 1px;
+}
+.bh-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0,200,220,0.2) transparent;
+}
+.bh-empty {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: rgba(140,160,180,0.45);
+  padding: 16px 14px;
+  text-align: center;
+}
+.bh-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  transition: background 0.15s;
+}
+.bh-row:hover { background: rgba(255,255,255,0.03); }
+.bh-row:last-child { border-bottom: none; }
+
+.bh-win  { border-left: 3px solid rgba(0,255,160,0.55); }
+.bh-lose { border-left: 3px solid rgba(255,50,90,0.55); }
+
+.bh-result-badge {
+  font-family: 'Orbitron', monospace;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  padding: 3px 8px;
+  min-width: 56px;
+  text-align: center;
+  border: 1px solid;
+}
+.bh-win  .bh-result-badge { color: #00ffaa; border-color: rgba(0,255,160,0.4); background: rgba(0,255,160,0.07); }
+.bh-lose .bh-result-badge { color: #ff4466; border-color: rgba(255,50,90,0.4);  background: rgba(255,50,90,0.07); }
+
+.bh-stats {
+  display: flex;
+  gap: 14px;
+  flex: 1;
+}
+.bh-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.bh-sv {
+  font-family: 'Orbitron', monospace;
+  font-size: 11px;
+  color: rgba(200,220,235,0.85);
+}
+.bh-sl {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 7px;
+  letter-spacing: 1px;
+  color: rgba(140,160,180,0.45);
+}
+.bh-xp .bh-sv { color: #88eecc; }
+.bh-cr .bh-sv { color: #ffdd66; }
+
+.bh-date {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 8px;
+  color: rgba(140,160,180,0.35);
+  white-space: nowrap;
+  margin-left: auto;
+}

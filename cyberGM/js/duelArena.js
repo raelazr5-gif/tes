@@ -1152,6 +1152,11 @@ function showVictoryOverlay() {
     if (window.savePlayer) window.savePlayer();
     if (window.renderPlayerPanel) window.renderPlayerPanel();
   }
+  // Record in battle history
+  if (window.recordBattleResult) {
+    window.recordBattleResult({ result: 'win', accuracy: acc, turns: state?.turn || 1, dmgDealt: p.totalDmgDealt || 0, xpEarned: xpR, crEarned: crR });
+  }
+
   window._duelVictoryContinue = () => {
     ov.classList.remove('dvo-visible'); ov.classList.add('dvo-exit');
     setTimeout(() => { ov.remove(); if (window.exitBattle) window.exitBattle(); stopDuel(); }, 450);
@@ -1196,6 +1201,13 @@ function showDefeatOverlay() {
   document.body.appendChild(ov);
   requestAnimationFrame(() => ov.classList.add('ddo-visible'));
   setTimeout(() => { const f = document.getElementById('ddo-prog-fill'); if (f) f.style.width = `${pct}%`; }, 700);
+
+  // Record in battle history
+  if (window.recordBattleResult) {
+    const accD = (state?.player?.totalAnswers || 0) > 0
+      ? Math.round(((state.player.correctAnswers || 0) / state.player.totalAnswers) * 100) : 0;
+    window.recordBattleResult({ result: 'lose', accuracy: accD, turns: state?.turn || 1, dmgDealt: dealt });
+  }
 
   window._duelRetry = () => {
     ov.remove(); stopDuel();

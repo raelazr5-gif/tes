@@ -761,6 +761,7 @@ function createPlayer(name, avatar, spec='analyst', email='', fullname='') {
     questMasterRewarded: false,
     caseFiles: {},
     newClues: [],
+    battleHistory: [],
     researchData: {
       totalSessions: 0,
       missionsCompleted: 0,
@@ -793,6 +794,7 @@ function migratePlayer(saved) {
     questMasterRewarded: saved.questMasterRewarded || false,
     caseFiles: (saved.caseFiles && typeof saved.caseFiles === 'object') ? saved.caseFiles : {},
     newClues: Array.isArray(saved.newClues) ? saved.newClues : [],
+    battleHistory: Array.isArray(saved.battleHistory) ? saved.battleHistory : [],
   };
 }
 function accuracy(p) {
@@ -916,6 +918,7 @@ function showPanel(id, navEl) {
   if(id==='panel-inventory') renderInventory();
   if(id==='panel-shop') renderShop();
   if(id==='panel-questlog') renderQuestLog();
+  if(id==='panel-arena') renderBattleHistory();
   if (id === 'panel-arena') {
     const wmc = document.getElementById('world-map-container');
     if (wmc) {
@@ -2527,6 +2530,64 @@ function markQuestZoneDone(zone) {
   }
 }
 
+/* ════════════════════════════════════
+   BATTLE HISTORY
+════════════════════════════════════ */
+function renderBattleHistory() {
+  const list = document.getElementById('bh-list');
+  const meta = document.getElementById('bh-meta');
+  if (!list || !meta) return;
+  const history = (G.player?.battleHistory || []).slice().reverse(); // newest first
+
+  if (history.length === 0) {
+    list.innerHTML = '<div class="bh-empty">Belum ada duel. Masuk arena untuk memulai!</div>';
+    meta.textContent = '0 battles';
+    return;
+  }
+
+  const wins  = history.filter(h => h.result === 'win').length;
+  const total = history.length;
+  const winRate = Math.round((wins / total) * 100);
+  meta.textContent = `${total} battles · ${winRate}% win rate`;
+
+  list.innerHTML = history.map((h, i) => {
+    const isWin = h.result === 'win';
+    const d = new Date(h.ts || 0);
+    const dateStr = h.ts
+      ? d.toLocaleDateString('id-ID', { day:'2-digit', month:'short' }) + ' ' +
+        d.toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' })
+      : '—';
+    return `
+      <div class="bh-row ${isWin ? 'bh-win' : 'bh-lose'}">
+        <div class="bh-result-badge">${isWin ? '✓ WIN' : '✗ LOSE'}</div>
+        <div class="bh-stats">
+          <div class="bh-stat"><span class="bh-sv">${h.accuracy ?? 0}%</span><span class="bh-sl">ACC</span></div>
+          <div class="bh-stat"><span class="bh-sv">${h.turns ?? 0}</span><span class="bh-sl">TURNS</span></div>
+          <div class="bh-stat"><span class="bh-sv">${h.dmgDealt ?? 0}</span><span class="bh-sl">DMG</span></div>
+          ${isWin ? `<div class="bh-stat bh-xp"><span class="bh-sv">+${h.xpEarned ?? 0}</span><span class="bh-sl">XP</span></div>` : ''}
+          ${isWin ? `<div class="bh-stat bh-cr"><span class="bh-sv">+${h.crEarned ?? 0}</span><span class="bh-sl">CR</span></div>` : ''}
+        </div>
+        <div class="bh-date">${dateStr}</div>
+      </div>`;
+  }).join('');
+}
+window.renderBattleHistory = renderBattleHistory;
+
+function recordBattleResult(entry) {
+  if (!G.player) return;
+  G.player.battleHistory = G.player.battleHistory || [];
+  G.player.battleHistory.push({ ...entry, ts: Date.now() });
+  // Keep last 20 entries
+  if (G.player.battleHistory.length > 20) {
+    G.player.battleHistory = G.player.battleHistory.slice(-20);
+  }
+  savePlayer();
+  // Refresh panel if visible
+  const panel = document.getElementById('panel-arena');
+  if (panel?.classList.contains('active')) renderBattleHistory();
+}
+window.recordBattleResult = recordBattleResult;
+
 function renderQuestLog() {
   const panel = document.getElementById('panel-questlog');
   if (!panel) return;
@@ -2659,6 +2720,7 @@ function bindGlobals() {
     closeAva, sendAvaHub, learnSkill, buyItem, toggleClue,
     openNpc, nextNpcDialog, closeNpc, renderNpcPanel,
     renderQuestLog, updateQuestBadge, updateQuestStatusGlobal,
+    renderBattleHistory,
   };
   Object.assign(window, api);
 }
