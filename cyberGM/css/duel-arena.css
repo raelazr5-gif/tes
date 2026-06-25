@@ -655,6 +655,7 @@
   gap: 6px;
   padding: 8px 10px !important;
   background: rgba(2,8,20,0.96) !important;
+  position: relative;
   border-top: 1px solid rgba(0,255,240,0.18) !important;
 }
 
@@ -1046,3 +1047,381 @@
   box-shadow: 0 0 20px rgba(0,200,255,0.3);
 }
 .nqi-accept-btn:active { transform: scale(0.97); }
+
+/* ══════════════════════════════════════════════════════════════
+   TURN SYSTEM — enemy-turn blocker
+══════════════════════════════════════════════════════════════ */
+#duel-action-bar.duel-enemy-turn .dsk,
+#duel-action-bar.duel-enemy-turn #duel-atk-btn {
+  opacity: 0.38;
+  pointer-events: none;
+  cursor: not-allowed;
+}
+#duel-action-bar.duel-enemy-turn::after {
+  content: '⚡ ENEMY TURN…';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Orbitron', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #ff7755;
+  text-shadow: 0 0 14px rgba(255,100,60,0.6);
+  background: rgba(255,50,20,0.07);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ── Cooldown badge ────────────────────────────────────────── */
+.dsk { position: relative; }
+.dsk-cd-badge {
+  position: absolute;
+  top: 4px; right: 5px;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: rgba(255,80,30,0.88);
+  border: 1px solid #ff6644;
+  color: #fff;
+  font-family: 'Orbitron', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  box-shadow: 0 0 8px rgba(255,80,30,0.5);
+  pointer-events: none;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   VICTORY OVERLAY  #duel-victory-overlay
+══════════════════════════════════════════════════════════════ */
+#duel-victory-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(0, 8, 20, 0.97);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+#duel-victory-overlay.dvo-visible  { opacity: 1; pointer-events: all; }
+#duel-victory-overlay.dvo-exit     { opacity: 0; pointer-events: none; }
+
+.dvo-scanlines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,255,220,0.03) 2px,
+    rgba(0,255,220,0.03) 4px
+  );
+  pointer-events: none;
+  animation: dvo-scan 3s linear infinite;
+}
+@keyframes dvo-scan {
+  0%   { background-position: 0 0; }
+  100% { background-position: 0 40px; }
+}
+
+.dvo-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 48px 56px 44px;
+  border: 1px solid rgba(0,255,210,0.28);
+  box-shadow:
+    0 0 0 1px rgba(0,255,210,0.10),
+    0 0 60px rgba(0,255,180,0.12),
+    inset 0 0 80px rgba(0,10,30,0.6);
+  background: linear-gradient(160deg, rgba(0,18,38,0.95) 0%, rgba(0,8,22,0.98) 100%);
+  max-width: 520px;
+  width: 90vw;
+  text-align: center;
+  animation: dvo-appear 0.5s cubic-bezier(0.16,1,0.3,1) both;
+}
+@keyframes dvo-appear {
+  from { transform: translateY(24px) scale(0.96); opacity: 0; }
+  to   { transform: translateY(0)    scale(1);    opacity: 1; }
+}
+
+.dvo-badge {
+  font-family: 'Orbitron', monospace;
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: #00fff0;
+  background: rgba(0,255,210,0.10);
+  border: 1px solid rgba(0,255,210,0.28);
+  padding: 4px 16px;
+  text-transform: uppercase;
+}
+
+.dvo-title {
+  font-family: 'Orbitron', monospace;
+  font-size: clamp(32px, 6vw, 52px);
+  font-weight: 900;
+  line-height: 1.05;
+  color: rgba(255,255,255,0.88);
+  text-shadow: 0 0 40px rgba(0,255,200,0.18);
+  letter-spacing: 2px;
+}
+.dvo-title span {
+  color: #00fff0;
+  text-shadow: 0 0 30px rgba(0,255,210,0.5), 0 0 60px rgba(0,255,210,0.2);
+  display: block;
+}
+
+.dvo-sub {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  color: rgba(160,220,200,0.55);
+  letter-spacing: 0.5px;
+  max-width: 340px;
+}
+
+.dvo-rewards {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 4px;
+}
+.dvo-reward {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 20px;
+  border: 1px solid rgba(0,255,210,0.18);
+  background: rgba(0,255,210,0.05);
+  min-width: 88px;
+}
+.dvo-reward.dvo-accent {
+  border-color: rgba(0,255,210,0.4);
+  background: rgba(0,255,210,0.10);
+}
+.dvo-r-val {
+  font-family: 'Orbitron', monospace;
+  font-size: 20px;
+  font-weight: 700;
+  color: #00fff0;
+  text-shadow: 0 0 16px rgba(0,255,210,0.4);
+}
+.dvo-r-lbl {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 8px;
+  letter-spacing: 2px;
+  color: rgba(160,220,200,0.5);
+}
+
+.dvo-divider {
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(0,255,210,0.25), transparent);
+}
+
+.dvo-continue-btn {
+  font-family: 'Orbitron', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  padding: 14px 36px;
+  background: rgba(0,255,210,0.12);
+  border: 1px solid rgba(0,255,210,0.5);
+  color: #00fff0;
+  cursor: pointer;
+  transition: background 0.2s, box-shadow 0.2s;
+  text-shadow: 0 0 10px rgba(0,255,210,0.4);
+  text-transform: uppercase;
+}
+.dvo-continue-btn:hover {
+  background: rgba(0,255,210,0.22);
+  box-shadow: 0 0 24px rgba(0,255,210,0.25);
+}
+.dvo-continue-btn:active { transform: scale(0.97); }
+
+/* ══════════════════════════════════════════════════════════════
+   DEFEAT OVERLAY  #duel-defeat-overlay
+══════════════════════════════════════════════════════════════ */
+#duel-defeat-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(8, 0, 14, 0.97);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+#duel-defeat-overlay.ddo-visible  { opacity: 1; pointer-events: all; }
+#duel-defeat-overlay.ddo-exit     { opacity: 0; pointer-events: none; }
+
+.ddo-static {
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+  pointer-events: none;
+  opacity: 0.5;
+  animation: ddo-flicker 0.12s steps(1) infinite;
+}
+@keyframes ddo-flicker {
+  0%,80%  { opacity: 0.5; }
+  81%,99% { opacity: 0.3; }
+  100%    { opacity: 0.5; }
+}
+
+.ddo-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 44px 52px 40px;
+  border: 1px solid rgba(255,50,80,0.30);
+  box-shadow:
+    0 0 0 1px rgba(255,50,80,0.10),
+    0 0 60px rgba(255,30,60,0.14),
+    inset 0 0 80px rgba(20,0,10,0.6);
+  background: linear-gradient(160deg, rgba(24,5,14,0.96) 0%, rgba(10,0,6,0.98) 100%);
+  max-width: 500px;
+  width: 90vw;
+  text-align: center;
+  animation: ddo-appear 0.5s cubic-bezier(0.16,1,0.3,1) both;
+}
+@keyframes ddo-appear {
+  from { transform: translateY(20px) scale(0.96); opacity: 0; }
+  to   { transform: translateY(0)    scale(1);    opacity: 1; }
+}
+
+.ddo-badge {
+  font-family: 'Orbitron', monospace;
+  font-size: 9px;
+  letter-spacing: 3px;
+  color: #ff3366;
+  background: rgba(255,50,80,0.10);
+  border: 1px solid rgba(255,50,80,0.30);
+  padding: 4px 16px;
+  text-transform: uppercase;
+}
+
+.ddo-title {
+  font-family: 'Orbitron', monospace;
+  font-size: clamp(30px, 5.5vw, 50px);
+  font-weight: 900;
+  line-height: 1.05;
+  color: rgba(255,255,255,0.82);
+  text-shadow: 0 0 40px rgba(255,40,70,0.18);
+  letter-spacing: 2px;
+}
+.ddo-title span {
+  color: #ff3366;
+  text-shadow: 0 0 30px rgba(255,30,70,0.55), 0 0 60px rgba(255,30,70,0.2);
+  display: block;
+}
+
+.ddo-sub {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 11px;
+  color: rgba(220,160,170,0.5);
+  max-width: 320px;
+}
+
+.ddo-progress {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+.ddo-prog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ddo-prog-label {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: rgba(200,140,150,0.55);
+}
+.ddo-prog-pct {
+  font-family: 'Orbitron', monospace;
+  font-size: 11px;
+  color: #ff7799;
+}
+.ddo-prog-track {
+  width: 100%;
+  height: 6px;
+  background: rgba(255,50,80,0.14);
+  border: 1px solid rgba(255,50,80,0.22);
+  overflow: hidden;
+}
+.ddo-prog-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ff3366, #ff7799);
+  box-shadow: 0 0 10px rgba(255,50,100,0.4);
+  transition: width 0.9s cubic-bezier(0.22,1,0.36,1);
+}
+.ddo-prog-sub {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 9px;
+  color: rgba(200,140,150,0.4);
+}
+
+.ddo-tip {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 10px;
+  color: rgba(220,180,140,0.65);
+  background: rgba(255,180,60,0.07);
+  border: 1px solid rgba(255,180,60,0.18);
+  padding: 10px 16px;
+  line-height: 1.5;
+  text-align: left;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ddo-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+}
+.ddo-btn-retry, .ddo-btn-exit {
+  font-family: 'Orbitron', monospace;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  padding: 13px 28px;
+  cursor: pointer;
+  border: 1px solid;
+  text-transform: uppercase;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.ddo-btn-retry {
+  background: rgba(255,50,80,0.14);
+  border-color: rgba(255,50,80,0.5);
+  color: #ff5577;
+  text-shadow: 0 0 8px rgba(255,50,80,0.3);
+}
+.ddo-btn-retry:hover {
+  background: rgba(255,50,80,0.24);
+  box-shadow: 0 0 20px rgba(255,50,80,0.2);
+}
+.ddo-btn-exit {
+  background: rgba(80,80,100,0.18);
+  border-color: rgba(150,150,180,0.3);
+  color: rgba(200,200,220,0.55);
+}
+.ddo-btn-exit:hover {
+  background: rgba(100,100,120,0.22);
+}
+.ddo-btn-retry:active, .ddo-btn-exit:active { transform: scale(0.97); }

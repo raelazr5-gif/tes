@@ -667,6 +667,41 @@ function drawHpBars(s) {
   ctx.lineWidth = 1;
   ctx.strokeRect(px, barY, barW, barH);
 
+  // ── Player shield bar (thin, under HP) ────────────────────────
+  const shield = p.shield || 0;
+  if (shield > 0) {
+    const shY  = barY + barH + 3 * dp;
+    const shH  = 5 * dp;
+    const shPct = Math.min(1, shield / 60);
+    ctx.fillStyle = 'rgba(80,120,160,0.28)';
+    ctx.fillRect(px, shY, barW, shH);
+    ctx.fillStyle = '#88ccff';
+    ctx.fillRect(px, shY, barW * shPct, shH);
+    ctx.strokeStyle = 'rgba(100,180,255,0.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(px, shY, barW, shH);
+    ctx.font = `${8*dp}px Share Tech Mono, monospace`;
+    ctx.fillStyle = 'rgba(140,200,255,0.75)';
+    ctx.textAlign = 'left';
+    ctx.fillText(`🛡 ${shield}`, px, shY + shH + 8 * dp);
+  }
+
+  // ── Enemy rage indicator ───────────────────────────────────────
+  const ePctCheck = s.battle.enemyHp / (s.battle.enemyMaxHp || 80);
+  if (ePctCheck < 0.3) {
+    const pulse = Math.abs(Math.sin(s.time / 180));
+    ctx.fillStyle = `rgba(255,${Math.floor(60 + pulse * 60)},20,0.18)`;
+    const ex2 = w - barW - 36 * dp;
+    ctx.fillRect(ex2 - 4*dp, barY - 2*dp, barW + 8*dp, barH + 4*dp);
+    ctx.font = `bold ${8*dp}px Orbitron, monospace`;
+    ctx.fillStyle = `rgba(255,80,20,${0.7 + pulse * 0.3})`;
+    ctx.textAlign = 'right';
+    ctx.shadowColor = '#ff4400';
+    ctx.shadowBlur  = 6 * dp * pulse;
+    ctx.fillText('🔥 RAGE', ex2 + barW, barY + barH + 14 * dp);
+    ctx.shadowBlur = 0;
+  }
+
   // ── Round label (center) ──────────────────────────────────────
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(255,255,255,0.6)';
@@ -1589,14 +1624,20 @@ function showNpcQuestIntro(onAccept) {
 }
 
 // expose
-window.startDuel = startDuel;
-window.stopDuel = stopDuel;
-window.performDuelSkill = performDuelSkill;
-window.performBasicAtk  = performBasicAtk;
-window.triggerArenaEffect = triggerArenaEffect;
+window.startDuel              = startDuel;
+window.stopDuel               = stopDuel;
+window.performDuelSkill       = performDuelSkill;
+window.performBasicAtk        = performBasicAtk;
+window.triggerArenaEffect     = triggerArenaEffect;
 window.updateDuelSkillButtons = updateDuelSkillButtons;
-window.duelMove         = duelMove;
-window.handleDuelKey    = handleDuelKey;
-window.showNpcQuestIntro = showNpcQuestIntro;
+window.duelMove               = duelMove;
+window.handleDuelKey          = handleDuelKey;
+window.showNpcQuestIntro      = showNpcQuestIntro;
+window.setTurnPhase           = setTurnPhase;
+window.tickCooldowns          = tickCooldowns;
+window.updateCooldownBadges   = updateCooldownBadges;
+window.startEnemyTurn         = startEnemyTurn;
+window.showVictoryOverlay     = showVictoryOverlay;
+window.showDefeatOverlay      = showDefeatOverlay;
 
-export { startDuel, stopDuel, performDuelSkill, performBasicAtk, triggerArenaEffect, updateDuelSkillButtons, duelMove, handleDuelKey, showNpcQuestIntro };
+export { startDuel, stopDuel, performDuelSkill, performBasicAtk, triggerArenaEffect, updateDuelSkillButtons, duelMove, handleDuelKey, showNpcQuestIntro, setTurnPhase, tickCooldowns, updateCooldownBadges, startEnemyTurn, showVictoryOverlay, showDefeatOverlay };
