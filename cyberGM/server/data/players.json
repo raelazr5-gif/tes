@@ -535,6 +535,11 @@
         "npcId": "commander",
         "visitedAt": 1782390401948,
         "zoneCompleted": false
+      },
+      {
+        "npcId": "analyst",
+        "visitedAt": 1782392576168,
+        "zoneCompleted": false
       }
     ],
     "questMasterRewarded": false,
